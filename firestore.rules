@@ -1,0 +1,119 @@
+rules_version = '2';
+
+// draft — all writes go through the verified-admin server path (firebase-admin
+// SDK, service account), which bypasses these rules entirely. Client writes
+// are never allowed. Public reads are scoped to published content only.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isPublished() {
+      return resource.data.published == true;
+    }
+
+    match /admins/{uid} {
+      allow read, write: if false;
+
+      match /sessions/{sessionId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /sections/{sectionId} {
+      allow read: if resource.data.enabled == true;
+      allow write: if false;
+    }
+
+    match /siteConfig/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /professional_profile/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /professional_about/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /personal_profile/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /contact_settings/{docId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    match /contact_messages/{docId} {
+      allow read, write: if false;
+    }
+
+    match /resume_requests/{docId} {
+      allow read, write: if false;
+    }
+
+    match /media/{mediaId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /experience/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /projects/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /skills/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /education/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /mindset/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /fun_facts/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /fictional_influences/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /beyond_code/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /books/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /music/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+
+    match /movies/{docId} {
+      allow read: if isPublished();
+      allow write: if false;
+    }
+  }
+}
