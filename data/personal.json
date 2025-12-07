@@ -1,0 +1,168 @@
+{
+  "profile": {
+    "oneLiners": [
+      "I build software, systems, and occasionally over-engineer my own life.",
+      "Software Engineer by profession. Systems builder by obsession.",
+      "I like difficult problems — especially the ones nobody has organized properly yet.",
+      "My second brain runs in Digital world. My first one is still under optimization.",
+      "Debugging code by day. Debugging myself by night.",
+      "Strategic enough to plan it. Curious enough to build it."
+    ]
+  },
+  "mindset": [
+    {
+      "label": "Personality type",
+      "body": "INTJ — strategic, curious, independent, and usually thinking three steps ahead."
+    },
+    {
+      "label": "Builder mindset",
+      "body": "I enjoy turning ideas into systems, tools, workflows, and things that actually work."
+    },
+    {
+      "label": "Polymath ambition",
+      "body": "I like learning across seemingly unrelated fields instead of staying inside one box."
+    },
+    {
+      "label": "Second-brain enthusiast",
+      "body": "I use Obsidian to build a personal knowledge system and connect ideas using a Zettelkasten-style approach."
+    },
+    {
+      "label": "Productivity stack",
+      "body": "Notion + Todoist + Obsidian form the backbone of my personal organization system."
+    },
+    {
+      "label": "Favorite kind of problem",
+      "body": "The kind that looks complicated until you find the right system for it."
+    },
+    {
+      "label": "Developer side",
+      "body": "Full-stack development and software engineering are my current playground. I enjoy building things from scratch, especially when a project lets me combine logic, design, automation, and problem-solving. I've experimented with building my own personal assistant in Python."
+    },
+    {
+      "label": "How I think",
+      "body": "I naturally enjoy systems, frameworks, patterns, optimization, and strategy. I like breaking large goals into measurable \"stats\" and skill trees. I enjoy the idea of becoming a generalist with deep expertise rather than being defined by a single skill. My preferred learning loop is simple: learn → experiment → measure → improve → repeat. I am probably more likely to create a spreadsheet, dashboard, or knowledge graph for a problem than most people would consider necessary."
+    },
+    {
+      "label": "Everyday problems as software problems",
+      "body": "I tend to treat everyday problems like software problems: observe → model → optimize → iterate."
+    }
+  ],
+  "funFacts": [
+    {
+      "category": "Hogwarts house",
+      "value": "Slytherin",
+      "note": "Mainly for the ambition, resourcefulness, strategy, and adaptability."
+    },
+    {
+      "category": "Patronus",
+      "value": "Russian Blue Cat",
+      "note": ""
+    },
+    {
+      "category": "Wand",
+      "value": "Apple wood with a Dragon heartstring core",
+      "note": ""
+    },
+    {
+      "category": "Self-appointed title",
+      "value": "Hunter",
+      "note": ""
+    }
+  ],
+  "fictionalInfluences": [
+    {
+      "name": "Sung Jin-Woo",
+      "note": "Solo Leveling's \"level up\" mentality resonates directly with how I approach self-improvement."
+    },
+    {
+      "name": "Ayanokoji",
+      "note": ""
+    },
+    {
+      "name": "Johan Liebert",
+      "note": ""
+    },
+    {
+      "name": "Gojo Satoru",
+      "note": ""
+    },
+    {
+      "name": "Damon Salvatore",
+      "note": ""
+    },
+    {
+      "name": "Nick Leister",
+      "note": ""
+    },
+    {
+      "name": "Salar Sikandar",
+      "note": ""
+    }
+  ],
+  "beyondCode": [
+    {
+      "topic": "Singing",
+      "body": "I enjoy singing, particularly Hindi/Bollywood songs. I actively work on improving my voice rather than treating singing as something you either \"have\" or \"don't have.\" I like analyzing my own performance, identifying weaknesses, and training specific areas — basically debugging my voice like code."
+    },
+    {
+      "topic": "2000s cartoon nostalgia",
+      "body": "A soft spot for the animated shows and kids' TV that defined the 2000s: Oswald, Mr. Bean, Thomas & Friends, MAD, Art Attack, Handy Manny, Jungle Junction, and Aladdin: Naam Toh Suna Hoga."
+    }
+  ],
+  "books": [],
+  "movies": [],
+  "music": [
+    {
+      "title": "Odnogo",
+      "artist": "Ultrafunk",
+      "section": "personal",
+      "favorite": true,
+      "links": {}
+    },
+    {
+      "title": "Matushka",
+      "artist": "Ultrafunk",
+      "section": "personal",
+      "favorite": true,
+      "links": {}
+    },
+    {
+      "title": "Montagem Guerreiro",
+      "artist": "",
+      "section": "personal",
+      "favorite": true,
+      "links": {},
+      "note": "TODO — Aman to confirm artist/producer credit before publishing."
+    },
+    {
+      "title": "La Maritza",
+      "artist": "",
+      "section": "professional",
+      "favorite": true,
+      "links": {},
+      "note": "TODO — Aman to confirm artist credit before publishing."
+    },
+    {
+      "title": "Tarantella",
+      "artist": "",
+      "section": "professional",
+      "favorite": true,
+      "links": {},
+      "note": "TODO — Aman to confirm which version/artist before publishing; \"Tarantella\" is a traditional Italian folk form with many recordings."
+    },
+    {
+      "title": "Dracula",
+      "artist": "Tame Impala",
+      "section": "professional",
+      "favorite": true,
+      "links": {}
+    },
+    {
+      "title": "Salvatore",
+      "artist": "Lana Del Rey",
+      "section": "professional",
+      "favorite": true,
+      "links": {}
+    }
+  ]
+}

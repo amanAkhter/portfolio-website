@@ -1,0 +1,146 @@
+{
+  "profile": {
+    "name": "Aman Akhter",
+    "primaryRole": "Full Stack Software Engineer",
+    "headline": "Full Stack Software Engineer building scalable, production-grade systems.",
+    "alternatePositioning": "Software Engineer | Full Stack | Backend | Distributed Systems | Cloud | AI",
+    "shortIntro": "I'm a Full Stack Software Engineer focused on building scalable, reliable, and production-ready software systems. I work across frontend, backend, databases, cloud infrastructure, distributed systems, and DevOps, with a strong interest in microservices and AI-powered applications.",
+    "primarySpecialization": [
+      "Full Stack Development",
+      "Backend Engineering",
+      "Distributed Systems",
+      "Microservices Architecture",
+      "Cloud & DevOps",
+      "Database Architecture",
+      "Real-Time Systems",
+      "AI/ML and RAG-oriented engineering"
+    ],
+    "primaryEcosystem": [
+      "JavaScript / TypeScript",
+      "Node.js",
+      "React",
+      "Next.js",
+      "MongoDB",
+      "PostgreSQL",
+      "Firebase / GCP",
+      "Docker",
+      "Redis",
+      "Kafka",
+      "Cloudflare",
+      "AWS",
+      "Linux"
+    ]
+  },
+  "about": {
+    "summary": "A full stack software engineer experienced in designing and developing modern web platforms, backend APIs, real-time systems, cloud-based applications, and production infrastructure. Works across the complete software lifecycle — from product architecture and database design to API development, frontend engineering, deployment, observability, and system optimization. Strong interest in production-grade engineering practices, scalable architecture, distributed systems, microservices, cloud-native infrastructure, and AI-enabled applications. Comfortable working across multiple technology ecosystems rather than being restricted to a single stack.",
+    "strengths": [
+      "Full-stack ownership from architecture to deployment",
+      "Strong backend and API engineering",
+      "Product-oriented system design",
+      "Ability to work across multiple technology stacks",
+      "Production deployment experience",
+      "Cloud and infrastructure understanding",
+      "Distributed-system fundamentals",
+      "Database architecture and optimization",
+      "Real-time application development",
+      "Authentication and authorization design",
+      "Debugging and production troubleshooting",
+      "Continuous learning across emerging technologies"
+    ],
+    "growthAreas": {
+      "advancedBackend": ["Advanced Node.js", "NestJS", "Go", "Java", "Distributed systems", "Microservices", "Event-driven architecture", "Advanced PostgreSQL", "Advanced MongoDB", "Redis"],
+      "cloudAndDevOps": ["AWS", "Kubernetes", "Cloud-native architecture", "Infrastructure as Code", "CI/CD", "Observability", "Distributed infrastructure"],
+      "aiMl": ["Machine Learning", "AI engineering", "RAG systems", "LLM applications", "AI-enabled backend systems", "Data engineering foundations"]
+    }
+  },
+  "experience": [
+    {
+      "company": "Enrope Solutions Pvt. Ltd.",
+      "role": "Full Stack Developer",
+      "summary": "Worked on production software systems spanning frontend applications, backend APIs, cloud services, authentication, databases, deployment infrastructure, and third-party integrations.",
+      "responsibilities": [
+        "Designed and implemented full stack application features.",
+        "Developed scalable backend APIs using Node.js, Express.js, and TypeScript/JavaScript.",
+        "Built responsive frontend interfaces using React and modern UI technologies.",
+        "Designed MongoDB and Firebase Firestore data models.",
+        "Implemented authentication and role-based authorization.",
+        "Integrated external services and APIs.",
+        "Implemented real-time communication using Socket.IO.",
+        "Worked with Redis for caching and distributed application support.",
+        "Implemented event-driven functionality using Kafka.",
+        "Managed file and media storage using S3-compatible object storage.",
+        "Containerized applications using Docker and Docker Compose.",
+        "Configured Nginx reverse proxies and SSL/TLS.",
+        "Built deployment workflows using GitHub Actions.",
+        "Worked with cloud, DNS, CDN, and infrastructure services.",
+        "Troubleshot production deployment and infrastructure issues."
+      ],
+      "period": { "start": null, "end": null, "note": "TODO — Aman to confirm exact employment dates before publishing." }
+    }
+  ],
+  "projects": [
+    {
+      "name": "iammaturity",
+      "categories": ["Social Platforms", "Full Stack Applications"],
+      "description": "A LinkedIn-style social networking platform focused on professional identity, profiles, connections, content, and social interactions.",
+      "engineeringScope": ["User profiles and professional information", "Experience and career history", "Education", "Skills and endorsements", "Projects", "Publications", "Honours and achievements", "Patents", "Volunteer experience", "Career breaks", "Profile visibility controls", "Organization functionality", "Social content", "Messaging and real-time communication", "Notifications", "Search", "Media handling"],
+      "stack": ["React", "Node.js", "Express.js", "MongoDB", "Firebase", "Firestore", "Redis", "Kafka", "Socket.IO", "Typesense / Elasticsearch", "Docker", "Nginx", "Cloudflare", "AWS S3"]
+    },
+    {
+      "name": "FaithBook",
+      "categories": ["Social Platforms", "Enterprise Applications"],
+      "description": "A social and community platform with mobile and web applications, authentication, organization management, notifications, and administrative functionality.",
+      "engineeringScope": ["Firebase-based backend architecture", "Authentication", "Firestore data modeling", "Organization management", "Administrative roles", "Region/diocese/zone/parish-level access control", "Notifications", "Community features", "Search", "Mobile application support", "Production and development environment separation"],
+      "stack": ["Firebase Authentication", "Firestore", "Firebase Cloud Functions", "React / Next.js", "Flutter", "Firebase Cloud Messaging", "Cloudflare", "TypeScript"]
+    },
+    {
+      "name": "Call Driver Now",
+      "categories": ["Real-Time Systems", "Full Stack Applications"],
+      "description": "A driver and user application ecosystem for on-demand driver services.",
+      "engineeringScope": ["Separate driver and customer applications", "Backend APIs", "User and driver workflows", "Location-oriented functionality", "Authentication", "Notifications", "Production deployment"],
+      "stack": []
+    },
+    {
+      "name": "Smart Bharat Solutions",
+      "categories": ["SaaS Products"],
+      "description": "A service-oriented application involving Firebase integration, service booking workflows, notifications, and external communication services.",
+      "engineeringScope": [],
+      "stack": ["Firebase", "Firestore", "Firebase Functions", "React", "TypeScript", "External messaging and email integrations"]
+    },
+    {
+      "name": "Printype Studio",
+      "categories": ["SaaS Products"],
+      "description": "A production-oriented application developed using a modern TypeScript-based frontend and Firebase/Clerk authentication architecture.",
+      "engineeringScope": [],
+      "stack": ["React", "TypeScript", "Firebase", "Clerk", "Modern frontend architecture"]
+    },
+    {
+      "name": "Employee Management System",
+      "categories": ["Enterprise Applications"],
+      "description": "An enterprise-oriented employee management platform designed around modular HR workflows.",
+      "engineeringScope": ["Employee management", "Time and attendance", "Leave management", "Approval workflows", "Payroll and compensation", "Teams and projects", "Performance reviews", "Employee search", "Notifications", "Employee export", "Employee status management", "Offboarding", "Rehire workflows", "Organization configuration"],
+      "stack": ["React", "TypeScript", "Firebase", "Firestore", "Firebase Storage", "Firebase Cloud Functions"]
+    },
+    {
+      "name": "Environment Manager",
+      "categories": ["DevOps & Infrastructure"],
+      "description": "A developer-focused product concept for securely managing environment configuration across development and production projects.",
+      "engineeringScope": ["Project-based environment management", "Development and production environments", ".env file upload", "Environment variable management", "Secure variable visibility", "Project organization", "Environment file export", "Authentication", "Role-based access"],
+      "stack": ["React", "TypeScript", "Firebase Authentication", "Firestore"]
+    }
+  ],
+  "skills": {
+    "primary": ["Full Stack Development", "Backend Engineering", "Node.js", "TypeScript", "React", "Next.js", "MongoDB", "PostgreSQL", "Microservices", "Distributed Systems", "REST APIs", "System Design"],
+    "secondary": ["Redis", "Kafka", "Firebase", "AWS", "Docker", "Kubernetes", "Cloudflare", "CI/CD", "Elasticsearch", "Typesense", "Socket.IO"],
+    "emerging": ["AI Engineering", "Machine Learning", "RAG", "LLM Applications", "Go", "Rust", "Cloud-Native Architecture"]
+  },
+  "education": [],
+  "contact": {
+    "portfolioUrl": "",
+    "githubUrl": "",
+    "linkedinUrl": "",
+    "email": "",
+    "needsReview": true,
+    "note": "TODO — none of these were provided in AmanAkhterInfoProfessional.md (source file has them as unfilled placeholders). Fill in before publishing the Contact section."
+  }
+}
