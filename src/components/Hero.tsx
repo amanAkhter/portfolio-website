@@ -78,7 +78,7 @@ export function HeroPortrait({
   }, [mode, applyMask]);
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: verbatim migration from portfolio-new (custom pointer/mask interactions need a div), full a11y pass is Phase 11
+    // biome-ignore lint/a11y/useSemanticElements: custom pointer and radial-mask interactions require a container element
     <div
       ref={wrapRef}
       data-cursor="Arise"
@@ -133,7 +133,7 @@ export function HeroPortrait({
         }}
       />
       {under ? (
-        // biome-ignore lint/performance/noImgElement: runtime radial-mask + ref manipulation on the image element, next/image swap is Phase 11 alongside the real R2 URLs
+        // biome-ignore lint/performance/noImgElement: runtime radial-mask and ref manipulation on the image element
         <img
           src={under}
           alt=""
@@ -143,7 +143,7 @@ export function HeroPortrait({
         />
       ) : null}
       {top ? (
-        // biome-ignore lint/performance/noImgElement: runtime radial-mask + ref manipulation on the image element, next/image swap is Phase 11 alongside the real R2 URLs
+        // biome-ignore lint/performance/noImgElement: runtime radial-mask and ref manipulation on the image element
         <img
           ref={topRef}
           src={top}

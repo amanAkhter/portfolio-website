@@ -232,7 +232,7 @@ export function ModeTransition() {
       <div
         ref={overlayRef}
         aria-hidden
-        className="pointer-events-none fixed inset-0 z-[90] opacity-0"
+        className="pointer-events-none fixed inset-0 z-90 opacity-0"
         style={{
           background:
             "radial-gradient(circle at center, color-mix(in oklab, var(--glow) 55%, var(--background)), var(--background) 72%)",
