@@ -1,5 +1,6 @@
 "use client";
 
+import { GitBranch, Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useProjectTransition } from "@/components/ProjectTransition";
@@ -46,7 +47,7 @@ export function ProjectTile({
         onClick={() => ref.current && openProject(ref.current, slug, tone)}
         className={cn(
           "group relative block w-full overflow-hidden rounded-[18px] text-left grain transition-all duration-500 hover:border-white/20 border border-border/40",
-          size === "lg" ? "aspect-[16/10]" : "aspect-[4/3]",
+          size === "lg" ? "aspect-16/10" : "aspect-4/3",
         )}
         style={{
           background: tone,
@@ -75,7 +76,21 @@ export function ProjectTile({
         <span className="absolute inset-0 flex flex-col justify-between p-6 md:p-8">
           <span className="flex items-center justify-between font-mono text-[0.68rem] uppercase tracking-[0.2em] text-white/50">
             <span>{String(index + 1).padStart(2, "0")}</span>
-            <span>{project.categories[0] ?? "System"}</span>
+            <span className="flex items-center gap-2.5">
+              {project.links?.live ? (
+                <Globe
+                  className="size-3.5 text-white/70"
+                  aria-label="Live deployment available"
+                />
+              ) : null}
+              {project.links?.repo ? (
+                <GitBranch
+                  className="size-3.5 text-white/70"
+                  aria-label="Repository available"
+                />
+              ) : null}
+              <span>{project.categories[0] ?? "System"}</span>
+            </span>
           </span>
 
           <span className="block">

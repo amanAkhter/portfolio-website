@@ -94,11 +94,11 @@ const bentoClasses: string[] = [
 
 export function BentoStrengths() {
   return (
-    <section id="strengths" className="scroll-mt-24 py-24">
+    <section id="strengths" className="scroll-mt-32 py-24">
       <div className="mx-auto w-full max-w-6xl px-5 md:px-10">
         <div className="flex items-baseline gap-4">
-          <span className="font-mono text-[0.68rem] accent-text">04.8</span>
-          <span className="eyebrow">The Rail</span>
+          <span className="font-mono text-[0.68rem] accent-text">05</span>
+          <span className="eyebrow">Capabilities</span>
         </div>
         <SplitText
           as="h2"

@@ -1,8 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { SplitText } from "@/components/SplitText";
+import { RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Section } from "@/components/Section";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import type { ProfessionalData } from "@/lib/content/types";
+import { cn } from "@/lib/utils/cn";
+
+// ── Graph Data Model ──────────────────────────────────────────────────────────
 
 type NodeGroup = "core" | "domain" | "skill" | "emerging";
 
@@ -11,21 +16,76 @@ type NodeDef = {
   label: string;
   group: NodeGroup;
   domain?: string;
+  shortLabel?: string;
 };
 
-type LinkDef = { source: string; target: string };
+type LinkDef = {
+  source: string;
+  target: string;
+  strength?: number;
+};
 
-const DOMAIN_NODES: NodeDef[] = [
-  { id: "core", label: "Aman Akhter", group: "core" },
-  { id: "dom-backend", label: "Backend", group: "domain" },
-  { id: "dom-frontend", label: "Frontend", group: "domain" },
-  { id: "dom-databases", label: "Databases", group: "domain" },
-  { id: "dom-cloud", label: "Cloud & DevOps", group: "domain" },
-  { id: "dom-realtime", label: "Real-Time", group: "domain" },
-  { id: "dom-ai", label: "AI / ML", group: "domain" },
+// 6 Architectural Domains
+const DOMAINS: Array<{
+  id: string;
+  label: string;
+  shortLabel: string;
+  code: string;
+}> = [
+  {
+    id: "dom-backend",
+    label: "Backend Architecture",
+    shortLabel: "BACKEND",
+    code: "SRV",
+  },
+  {
+    id: "dom-frontend",
+    label: "Frontend Systems",
+    shortLabel: "FRONTEND",
+    code: "UI",
+  },
+  {
+    id: "dom-databases",
+    label: "Data Persistence",
+    shortLabel: "DATABASES",
+    code: "DB",
+  },
+  {
+    id: "dom-cloud",
+    label: "Cloud & DevOps",
+    shortLabel: "CLOUD & OPS",
+    code: "OPS",
+  },
+  {
+    id: "dom-realtime",
+    label: "Distributed & Stream",
+    shortLabel: "REAL-TIME",
+    code: "RT",
+  },
+  {
+    id: "dom-ai",
+    label: "AI & Neural Systems",
+    shortLabel: "AI / ML",
+    code: "AI",
+  },
 ];
 
-const SKILL_NODES: NodeDef[] = [
+const DOMAIN_NODES: NodeDef[] = [
+  {
+    id: "core",
+    label: "Aman Akhter",
+    group: "core",
+    shortLabel: "Aman Akhter",
+  },
+  ...DOMAINS.map((d) => ({
+    id: d.id,
+    label: d.label,
+    shortLabel: d.shortLabel,
+    group: "domain" as const,
+  })),
+];
+
+const DEFAULT_SKILL_NODES: NodeDef[] = [
   // Backend
   { id: "nodejs", label: "Node.js", group: "skill", domain: "dom-backend" },
   {
@@ -71,11 +131,17 @@ const SKILL_NODES: NodeDef[] = [
   },
   {
     id: "firestore",
-    label: "Firebase Firestore",
+    label: "Firestore",
     group: "skill",
     domain: "dom-databases",
   },
   { id: "redis", label: "Redis", group: "skill", domain: "dom-databases" },
+  {
+    id: "elasticsearch",
+    label: "Elasticsearch",
+    group: "skill",
+    domain: "dom-databases",
+  },
 
   // Cloud & DevOps
   { id: "aws", label: "AWS", group: "skill", domain: "dom-cloud" },
@@ -96,12 +162,7 @@ const SKILL_NODES: NodeDef[] = [
   },
 
   // Real-Time & Distributed
-  {
-    id: "kafka",
-    label: "Apache Kafka",
-    group: "skill",
-    domain: "dom-realtime",
-  },
+  { id: "kafka", label: "Kafka", group: "skill", domain: "dom-realtime" },
   {
     id: "socketio",
     label: "Socket.IO",
@@ -116,98 +177,139 @@ const SKILL_NODES: NodeDef[] = [
   },
   { id: "pubsub", label: "Pub/Sub", group: "skill", domain: "dom-realtime" },
 
-  // AI / ML (emerging)
-  { id: "rag", label: "RAG", group: "emerging", domain: "dom-ai" },
-  { id: "llm", label: "LLM Apps", group: "emerging", domain: "dom-ai" },
-  {
-    id: "ai-infra",
-    label: "AI Infrastructure",
-    group: "emerging",
-    domain: "dom-ai",
-  },
-
-  // Cross-cutting skills
-  {
-    id: "typesense",
-    label: "Typesense",
-    group: "skill",
-    domain: "dom-databases",
-  },
-  {
-    id: "elasticsearch",
-    label: "Elasticsearch",
-    group: "skill",
-    domain: "dom-databases",
-  },
+  // AI / ML (Emerging)
+  { id: "rag", label: "RAG Systems", group: "emerging", domain: "dom-ai" },
+  { id: "llm", label: "LLM Agents", group: "emerging", domain: "dom-ai" },
+  { id: "ai-infra", label: "AI Infra", group: "emerging", domain: "dom-ai" },
 ];
 
-const ALL_NODES: NodeDef[] = [...DOMAIN_NODES, ...SKILL_NODES];
+function normalizeNodeId(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
 
-const LINKS: LinkDef[] = [
-  ...DOMAIN_NODES.filter((d) => d.id !== "core").map((d) => ({
-    source: "core",
-    target: d.id,
-  })),
-  ...SKILL_NODES.flatMap((s) =>
-    s.domain ? [{ source: s.domain, target: s.id }] : [],
-  ),
-  { source: "dom-backend", target: "typescript" },
-  { source: "dom-frontend", target: "typescript" },
-  { source: "dom-realtime", target: "redis" },
-  { source: "dom-cloud", target: "redis" },
-];
+function classifySkillDomain(
+  label: string,
+  tier: "primary" | "secondary" | "emerging",
+): string {
+  const lower = label.toLowerCase();
+  if (
+    /mongo|postgres|firestore|redis|elastic|typesense|sql|dynamo|prisma/.test(
+      lower,
+    )
+  ) {
+    return "dom-databases";
+  }
+  if (
+    /react|next\.js|nextjs|tailwind|javascript|front|flutter|css|html|full stack/.test(
+      lower,
+    )
+  ) {
+    return "dom-frontend";
+  }
+  if (
+    /aws|gcp|google cloud|firebase|cloudflare|docker|kubernetes|nginx|ci\/cd|github|cloud|linux/.test(
+      lower,
+    )
+  ) {
+    return "dom-cloud";
+  }
+  if (
+    /kafka|socket|microservice|distributed|pub\/sub|system design|event|real-time|realtime/.test(
+      lower,
+    )
+  ) {
+    return "dom-realtime";
+  }
+  if (
+    /\bai\b|machine learning|\bml\b|\brag\b|\bllm\b|neural|agent/.test(lower)
+  ) {
+    return "dom-ai";
+  }
+  if (
+    /node|typescript|express|nest|java|\bgo\b|rust|rest|graphql|api|backend|python/.test(
+      lower,
+    )
+  ) {
+    return "dom-backend";
+  }
+  return tier === "emerging" ? "dom-ai" : "dom-backend";
+}
 
-const GROUP_COLORS: Record<
-  NodeGroup,
-  { fill: string; stroke: string; text: string; glow: string }
-> = {
-  core: {
-    fill: "#ffffff",
-    stroke: "#ffffff",
-    text: "#000000",
-    glow: "rgba(255,255,255,0.6)",
-  },
-  domain: {
-    fill: "rgba(255,255,255,0.08)",
-    stroke: "rgba(255,255,255,0.45)",
-    text: "#e8e8e8",
-    glow: "rgba(120,180,255,0.35)",
-  },
-  skill: {
-    fill: "rgba(18,18,22,0.92)",
-    stroke: "rgba(255,255,255,0.18)",
-    text: "#999999",
-    glow: "rgba(100,160,255,0.2)",
-  },
-  emerging: {
-    fill: "rgba(30,20,48,0.90)",
-    stroke: "rgba(180,140,255,0.4)",
-    text: "#c4a8ff",
-    glow: "rgba(180,140,255,0.4)",
-  },
-};
+function buildGraphData(skills?: ProfessionalData["skills"]): {
+  skillNodes: NodeDef[];
+  allNodes: NodeDef[];
+  links: LinkDef[];
+} {
+  const hasSkills =
+    skills &&
+    skills.primary.length + skills.secondary.length + skills.emerging.length >
+      0;
 
-const DOMAIN_STROKES: Record<string, string> = {
-  "dom-backend": "rgba(100,180,255,0.55)",
-  "dom-frontend": "rgba(130,230,160,0.50)",
-  "dom-databases": "rgba(255,180,90,0.50)",
-  "dom-cloud": "rgba(160,200,255,0.50)",
-  "dom-realtime": "rgba(200,140,255,0.50)",
-  "dom-ai": "rgba(180,140,255,0.55)",
-};
+  let skillNodes: NodeDef[];
+  if (hasSkills) {
+    const seenIds = new Set<string>();
+    const entries: Array<{
+      name: string;
+      tier: "primary" | "secondary" | "emerging";
+    }> = [
+      ...skills.primary.map((name) => ({ name, tier: "primary" as const })),
+      ...skills.secondary.map((name) => ({ name, tier: "secondary" as const })),
+      ...skills.emerging.map((name) => ({ name, tier: "emerging" as const })),
+    ];
 
-const R: Record<NodeGroup, number> = {
-  core: 44,
-  domain: 28,
-  skill: 14,
-  emerging: 14,
-};
+    skillNodes = [];
+    for (const entry of entries) {
+      const id = normalizeNodeId(entry.name);
+      if (!id || seenIds.has(id)) continue;
+      seenIds.add(id);
+      skillNodes.push({
+        id,
+        label: entry.name,
+        group: entry.tier === "emerging" ? "emerging" : "skill",
+        domain: classifySkillDomain(entry.name, entry.tier),
+      });
+    }
+  } else {
+    skillNodes = DEFAULT_SKILL_NODES;
+  }
 
-type PhysNode = {
-  id: string;
-  label: string;
-  group: NodeGroup;
-  domain?: string;
+  const nodeIds = new Set([...DOMAIN_NODES, ...skillNodes].map((n) => n.id));
+  const candidateCrossLinks: LinkDef[] = [
+    { source: "dom-backend", target: "typescript", strength: 0.6 },
+    { source: "dom-frontend", target: "typescript", strength: 0.6 },
+    { source: "dom-realtime", target: "redis", strength: 0.6 },
+    { source: "dom-databases", target: "redis", strength: 0.6 },
+    { source: "dom-cloud", target: "docker", strength: 0.6 },
+    { source: "dom-backend", target: "microservices", strength: 0.6 },
+    { source: "dom-backend", target: "restapis", strength: 0.6 },
+    { source: "dom-backend", target: "restapi", strength: 0.6 },
+    { source: "dom-databases", target: "firebase", strength: 0.5 },
+    { source: "dom-ai", target: "rag", strength: 0.7 },
+    { source: "dom-ai", target: "llmapplications", strength: 0.7 },
+    { source: "dom-ai", target: "llm", strength: 0.7 },
+  ];
+
+  const links: LinkDef[] = [
+    ...DOMAINS.map((d) => ({ source: "core", target: d.id, strength: 1 })),
+    ...skillNodes.flatMap((s) =>
+      s.domain ? [{ source: s.domain, target: s.id, strength: 0.9 }] : [],
+    ),
+    ...candidateCrossLinks.filter(
+      (l) => nodeIds.has(l.source) && nodeIds.has(l.target),
+    ),
+  ];
+
+  return {
+    skillNodes,
+    allNodes: [...DOMAIN_NODES, ...skillNodes],
+    links,
+  };
+}
+
+type PhysNode = NodeDef & {
   r: number;
   mass: number;
   x: number;
@@ -216,61 +318,204 @@ type PhysNode = {
   vy: number;
   hovered: boolean;
   pinned: boolean;
+  seed: number;
 };
 
-function buildNodes(width: number, height: number): PhysNode[] {
-  const cx = width / 2;
-  const cy = height / 2;
-  const domainCount = DOMAIN_NODES.filter((d) => d.id !== "core").length;
+// Compute set of node IDs that should be illuminated
+function computeHighlightedIds(
+  filter: string | null,
+  hovered: PhysNode | null,
+  nodes: PhysNode[],
+  skillNodes: NodeDef[],
+  links: LinkDef[],
+): Set<string> {
+  const target = hovered ? hovered.id : filter;
+  const set = new Set<string>();
+  if (!target || target === "all") return set;
 
-  return ALL_NODES.map((def) => {
-    let x: number;
-    let y: number;
-    if (def.id === "core") {
-      x = cx;
-      y = cy;
-    } else if (def.group === "domain") {
-      const di = DOMAIN_NODES.findIndex((d) => d.id === def.id) - 1;
-      const angle = (di / domainCount) * Math.PI * 2 - Math.PI / 2;
-      const r = Math.min(width, height) * 0.28;
-      x = cx + Math.cos(angle) * r + (Math.random() - 0.5) * 20;
-      y = cy + Math.sin(angle) * r + (Math.random() - 0.5) * 20;
-    } else {
-      x = cx + (Math.random() - 0.5) * width * 0.8;
-      y = cy + (Math.random() - 0.5) * height * 0.8;
+  if (target === "group:core") {
+    set.add("core");
+    for (const d of DOMAINS) set.add(d.id);
+    return set;
+  }
+
+  if (target === "group:domain") {
+    set.add("core");
+    for (const d of DOMAINS) set.add(d.id);
+    return set;
+  }
+
+  if (target === "group:skill") {
+    for (const s of skillNodes) {
+      if (s.group === "skill") set.add(s.id);
     }
+    for (const d of DOMAINS) set.add(d.id);
+    return set;
+  }
 
-    const mass = def.group === "core" ? 12 : def.group === "domain" ? 6 : 1.5;
-    return {
-      ...def,
-      r: R[def.group],
-      mass,
-      x,
-      y,
-      vx: 0,
-      vy: 0,
-      hovered: false,
-      pinned: def.id === "core",
-    };
-  });
+  if (target === "group:emerging") {
+    for (const n of nodes) {
+      if (n.group === "emerging") {
+        set.add(n.id);
+        if (n.domain) set.add(n.domain);
+      }
+    }
+    return set;
+  }
+
+  const isDomain = DOMAINS.some((d) => d.id === target);
+  if (isDomain) {
+    set.add("core");
+    set.add(target);
+    for (const n of nodes) {
+      if (n.domain === target) set.add(n.id);
+    }
+    for (const l of links) {
+      if (l.source === target) set.add(l.target);
+      if (l.target === target) set.add(l.source);
+    }
+    return set;
+  }
+
+  // Specific single node
+  set.add(target);
+  const n = nodes.find((node) => node.id === target);
+  if (n?.domain) set.add(n.domain);
+  for (const l of links) {
+    if (l.source === target) set.add(l.target);
+    if (l.target === target) set.add(l.source);
+  }
+
+  return set;
 }
 
-export function InteractiveGraph() {
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export function InteractiveGraph({
+  skills,
+}: {
+  skills?: ProfessionalData["skills"];
+}) {
+  const { skillNodes, allNodes, links } = useMemo(
+    () => buildGraphData(skills),
+    [skills],
+  );
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const nodesRef = useRef<PhysNode[]>([]);
-  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
+  const [hoveredNode, setHoveredNode] = useState<PhysNode | null>(null);
+  const [activeFilter, setActiveFilter] = useState<string | null>(null);
+  const activeFilterRef = useRef<string | null>(null);
+  activeFilterRef.current = activeFilter;
   const mouseRef = useRef({
     x: -9999,
     y: -9999,
     dragged: null as PhysNode | null,
+    isDown: false,
   });
   const frameRef = useRef<number>(0);
 
-  const initNodes = useCallback((w: number, h: number) => {
-    nodesRef.current = buildNodes(w, h);
-  }, []);
+  // Initialize node constellation in an architectural, organically clustered layout
+  const initNodes = useCallback(
+    (w: number, h: number) => {
+      const cx = w / 2;
+      const cy = h / 2;
+      const isMobile = w < 768;
+      const scale = Math.min(w / 1000, h / 650, 1);
+
+      const rDomain = (isMobile ? 90 : 115) * scale;
+      const rSkillDist = (isMobile ? 52 : 65) * scale;
+
+      const nodes: PhysNode[] = [];
+
+      // 1. Core Node (System Architect) - sized to fit text without clipping
+      nodes.push({
+        id: "core",
+        label: "Aman Akhter",
+        shortLabel: "Aman Akhter",
+        group: "core",
+        r: isMobile ? 36 : 42,
+        mass: 12,
+        x: cx,
+        y: cy,
+        vx: 0,
+        vy: 0,
+        hovered: false,
+        pinned: true,
+        seed: 0,
+      });
+
+      // 2. Domain Hubs
+      DOMAINS.forEach((d, i) => {
+        const angle = (i / DOMAINS.length) * Math.PI * 2 - Math.PI / 2;
+        const x = cx + Math.cos(angle) * rDomain;
+        const y = cy + Math.sin(angle) * rDomain;
+
+        nodes.push({
+          id: d.id,
+          label: d.label,
+          shortLabel: d.shortLabel,
+          group: "domain",
+          r: isMobile ? 22 : 26,
+          mass: 5,
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          hovered: false,
+          pinned: false,
+          seed: i + 1,
+        });
+
+        // 3. Satellite Skills clustered in an arc directly outside this domain
+        const skillsInDomain = skillNodes.filter((s) => s.domain === d.id);
+        const skillCount = skillsInDomain.length;
+        const fanSpread = Math.PI * 0.55;
+
+        skillsInDomain.forEach((s, j) => {
+          const offsetAngle =
+            skillCount > 1 ? (j / (skillCount - 1) - 0.5) * fanSpread : 0;
+          const skillAngle = angle + offsetAngle;
+          const stagger = j % 2 === 0 ? 0 : isMobile ? 12 : 16;
+          const dist = rSkillDist + stagger;
+
+          const sx = x + Math.cos(skillAngle) * dist;
+          const sy = y + Math.sin(skillAngle) * dist;
+
+          nodes.push({
+            ...s,
+            r:
+              s.group === "emerging"
+                ? isMobile
+                  ? 14
+                  : 16
+                : isMobile
+                  ? 13
+                  : 15,
+            mass: s.group === "emerging" ? 2.2 : 1.6,
+            x: sx,
+            y: sy,
+            vx: 0,
+            vy: 0,
+            hovered: false,
+            pinned: false,
+            seed: (i + 1) * 10 + j,
+          });
+        });
+      });
+
+      nodesRef.current = nodes;
+    },
+    [skillNodes],
+  );
+
+  const recenter = useCallback(() => {
+    if (!containerRef.current) return;
+    const { width, height } = containerRef.current.getBoundingClientRect();
+    initNodes(width, height);
+    setActiveFilter(null);
+  }, [initNodes]);
 
   useEffect(() => {
     if (reduced || !canvasRef.current || !containerRef.current) return;
@@ -302,26 +547,36 @@ export function InteractiveGraph() {
     window.addEventListener("resize", resize);
     resize();
 
-    const DAMPING = 0.88;
-    const CENTER_K = 0.0003;
-    const REPULSION = 2200;
-    const LINK_K = 0.004;
-    const LINK_DIST_CORE = 200;
-    const LINK_DIST_DOMAIN = 140;
-    const LINK_DIST_SKILL = 90;
-
-    const simulate = () => {
+    // ── Free-Floating Knowledge Graph Simulation ────────────────────────────
+    const simulate = (time: number) => {
       const ns = nodesRef.current;
       const W = canvas.width / (window.devicePixelRatio || 1);
       const H = canvas.height / (window.devicePixelRatio || 1);
       const cx = W / 2;
       const cy = H / 2;
+      const scale = Math.min(W / 1000, H / 650, 1);
 
+      // 1. Cosmic Central Gravity & Harmonic Zero-Gravity Breathing
+      const CENTER_K = 0.0006;
       ns.forEach((n) => {
-        if (n.pinned) return;
+        if (n.id === "core") {
+          n.vx += (cx - n.x) * 0.05;
+          n.vy += (cy - n.y) * 0.05;
+          return;
+        }
+
         n.vx += (cx - n.x) * CENTER_K;
         n.vy += (cy - n.y) * CENTER_K;
+
+        const breath = Math.sin(time * 0.0008 + n.seed) * 0.035;
+        n.vx += Math.cos(n.seed * 2) * breath;
+        n.vy += Math.sin(n.seed * 2) * breath;
       });
+
+      // 2. Pairwise Repulsion with smooth distance falloff
+      const maxRepulseDist = 160 * scale;
+      const maxRepulseDist2 = maxRepulseDist * maxRepulseDist;
+      const REPULSION = 1400 * scale;
 
       for (let i = 0; i < ns.length; i++) {
         for (let j = i + 1; j < ns.length; j++) {
@@ -330,48 +585,64 @@ export function InteractiveGraph() {
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const d2 = dx * dx + dy * dy;
-          if (d2 === 0 || d2 > 90000) continue;
+          if (d2 > maxRepulseDist2 || d2 === 0) continue;
+
           const d = Math.sqrt(d2);
-          const f = REPULSION / d2;
+          const falloff = 1 - d / maxRepulseDist;
+          const f = (REPULSION / (d2 + 250)) * falloff;
           const fx = (dx / d) * f;
           const fy = (dy / d) * f;
-          if (!a.pinned) {
+
+          if (a.id !== "core") {
             a.vx -= fx / a.mass;
             a.vy -= fy / a.mass;
           }
-          if (!b.pinned) {
+          if (b.id !== "core") {
             b.vx += fx / b.mass;
             b.vy += fy / b.mass;
           }
         }
       }
 
-      LINKS.forEach((link) => {
+      // 3. Elastic Spring Links
+      const LINK_DIST_CORE = 115 * scale;
+      const LINK_DIST_DOMAIN = 65 * scale;
+      const LINK_DIST_CROSS = 95 * scale;
+      const LINK_K = 0.035;
+
+      links.forEach((link) => {
         const s = ns.find((n) => n.id === link.source);
         const t = ns.find((n) => n.id === link.target);
         if (!s || !t) return;
+
         const dx = t.x - s.x;
         const dy = t.y - s.y;
         const d = Math.sqrt(dx * dx + dy * dy) || 1;
-        const targetD =
-          s.group === "core" || t.group === "core"
-            ? LINK_DIST_CORE
-            : s.group === "domain" || t.group === "domain"
-              ? LINK_DIST_DOMAIN
-              : LINK_DIST_SKILL;
-        const f = (d - targetD) * LINK_K;
+
+        let targetD = LINK_DIST_DOMAIN;
+        if (s.id === "core" || t.id === "core") {
+          targetD = LINK_DIST_CORE;
+        } else if (s.group === "domain" && t.group === "domain") {
+          targetD = LINK_DIST_CORE * 1.5;
+        } else if (link.strength && link.strength < 0.7) {
+          targetD = LINK_DIST_CROSS;
+        }
+
+        const f = (d - targetD) * LINK_K * (link.strength ?? 1);
         const fx = (dx / d) * f;
         const fy = (dy / d) * f;
-        if (!s.pinned) {
+
+        if (s.id !== "core") {
           s.vx += fx / s.mass;
           s.vy += fy / s.mass;
         }
-        if (!t.pinned) {
-          t.vx += fx / t.mass;
-          t.vy += fy / t.mass;
+        if (t.id !== "core") {
+          t.vx -= fx / t.mass;
+          t.vy -= fy / t.mass;
         }
       });
 
+      // 4. Cursor Interaction
       const { x: mx, y: my, dragged } = mouseRef.current;
       if (dragged) {
         dragged.x = mx;
@@ -380,79 +651,167 @@ export function InteractiveGraph() {
         dragged.vy = 0;
       } else if (mx > -999) {
         ns.forEach((n) => {
+          if (n.id === "core") return;
           const dx = n.x - mx;
           const dy = n.y - my;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 18000 && d2 > 0) {
+          if (d2 < 10000 && d2 > 0) {
             const d = Math.sqrt(d2);
-            const f = 600 / d2;
+            const f = 250 / d2;
             n.vx += ((dx / d) * f) / n.mass;
             n.vy += ((dy / d) * f) / n.mass;
           }
         });
       }
 
+      // 5. Integration, Damping & Radial Safety Cushion
+      const DAMPING = 0.85;
+      const maxRadius = Math.min(W, H) * 0.43;
+
       ns.forEach((n) => {
-        if (n.pinned) return;
         n.vx *= DAMPING;
         n.vy *= DAMPING;
-        n.x += n.vx;
-        n.y += n.vy;
-        const pad = n.r + 14;
-        if (n.x < pad) {
-          n.x = pad;
-          n.vx = Math.abs(n.vx) * 0.4;
+
+        const distFromCenter = Math.hypot(n.x - cx, n.y - cy);
+        if (distFromCenter > maxRadius) {
+          const overflow = distFromCenter - maxRadius;
+          const push = overflow * 0.05;
+          n.vx -= ((n.x - cx) / distFromCenter) * push;
+          n.vy -= ((n.y - cy) / distFromCenter) * push;
         }
-        if (n.x > W - pad) {
-          n.x = W - pad;
-          n.vx = -Math.abs(n.vx) * 0.4;
+
+        const speed = Math.hypot(n.vx, n.vy);
+        if (speed > 8) {
+          n.vx = (n.vx / speed) * 8;
+          n.vy = (n.vy / speed) * 8;
         }
-        if (n.y < pad) {
-          n.y = pad;
-          n.vy = Math.abs(n.vy) * 0.4;
-        }
-        if (n.y > H - pad) {
-          n.y = H - pad;
-          n.vy = -Math.abs(n.vy) * 0.4;
+
+        if (n !== dragged) {
+          n.x += n.vx;
+          n.y += n.vy;
         }
       });
     };
 
-    const draw = () => {
+    // ── Architectural Canvas Rendering ──────────────────────────────────────
+    const draw = (time: number) => {
       const ns = nodesRef.current;
       const W = canvas.width / (window.devicePixelRatio || 1);
       const H = canvas.height / (window.devicePixelRatio || 1);
+      const cx = W / 2;
+      const cy = H / 2;
+      const isMobile = W < 768;
+      const scale = Math.min(W / 1000, H / 650, 1);
+
       ctx.clearRect(0, 0, W, H);
 
-      LINKS.forEach((link) => {
-        const s = ns.find((n) => n.id === link.source);
-        const t = ns.find((n) => n.id === link.target);
-        if (!s || !t) return;
-        const dominated = s.hovered || t.hovered;
+      // 1. Technical Blueprint Coordinate Grid
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+
+      // Concentric topology orbits aligned with free-floating cluster
+      const orbits = isMobile ? [90, 160] : [115 * scale, 195 * scale];
+      ctx.setLineDash([2, 6]);
+      orbits.forEach((r) => {
         ctx.beginPath();
-        ctx.moveTo(s.x, s.y);
-        ctx.lineTo(t.x, t.y);
-        const grad = ctx.createLinearGradient(s.x, s.y, t.x, t.y);
-        const alpha = dominated ? 0.55 : 0.15;
-        grad.addColorStop(0, `rgba(200,200,255,${alpha})`);
-        grad.addColorStop(1, `rgba(200,200,255,${alpha * 0.4})`);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = dominated ? 1.5 : 0.8;
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
       });
 
+      // Technical micro crosshairs at intersections
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+      const crossSpacing = isMobile ? 120 : 160;
+      const crossSize = 3;
+      for (let x = crossSpacing; x < W; x += crossSpacing) {
+        for (let y = crossSpacing; y < H; y += crossSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(x - crossSize, y);
+          ctx.lineTo(x + crossSize, y);
+          ctx.moveTo(x, y - crossSize);
+          ctx.lineTo(x, y + crossSize);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Determine active highlight neighborhood
+      const hovered = ns.find((n) => n.hovered) || null;
+      const highlightedIds = computeHighlightedIds(
+        activeFilterRef.current,
+        hovered,
+        ns,
+        skillNodes,
+        links,
+      );
+      const hasHighlight = highlightedIds.size > 0;
+
+      // 2. Render Architectural Links
+      links.forEach((link, idx) => {
+        const s = ns.find((n) => n.id === link.source);
+        const t = ns.find((n) => n.id === link.target);
+        if (!s || !t) return;
+
+        const isLinkActive =
+          hasHighlight && highlightedIds.has(s.id) && highlightedIds.has(t.id);
+        const isLinkDimmed = hasHighlight && !isLinkActive;
+
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(t.x, t.y);
+
+        if (isLinkActive) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.lineWidth = 1.6;
+          ctx.shadowColor = "rgba(255, 255, 255, 0.45)";
+          ctx.shadowBlur = 8;
+        } else if (isLinkDimmed) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.02)";
+          ctx.lineWidth = 0.7;
+          ctx.shadowBlur = 0;
+        } else {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+          ctx.lineWidth = 0.9;
+          ctx.shadowBlur = 0;
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Micro Data Pulse along active or primary links
+        if (!isLinkDimmed) {
+          const pulseSpeed = 0.00035;
+          const progress = (time * pulseSpeed + idx * 0.17) % 1;
+          const px = s.x + (t.x - s.x) * progress;
+          const py = s.y + (t.y - s.y) * progress;
+
+          ctx.beginPath();
+          ctx.arc(px, py, isLinkActive ? 1.8 : 1.2, 0, Math.PI * 2);
+          ctx.fillStyle = isLinkActive
+            ? "#ffffff"
+            : "rgba(255, 255, 255, 0.35)";
+          ctx.fill();
+        }
+      });
+
+      // 3. Render Nodes
       const drawOrder: NodeGroup[] = ["skill", "emerging", "domain", "core"];
       const sorted = [...ns].sort(
         (a, b) => drawOrder.indexOf(a.group) - drawOrder.indexOf(b.group),
       );
 
       sorted.forEach((n) => {
-        const col = GROUP_COLORS[n.group];
-        const isHov = n.hovered;
-        const domainStroke = DOMAIN_STROKES[n.id];
+        const isHighlighted = highlightedIds.has(n.id);
+        const isDimmed = hasHighlight && !isHighlighted;
+        const isDirectHover = n.hovered;
+        const alpha = isDimmed ? 0.16 : 1;
 
-        if (isHov || n.group === "core" || n.group === "emerging") {
-          const glowR = n.r * (isHov ? 2.2 : 1.8);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Subtle glow halo
+        if (isDirectHover || (isHighlighted && n.group !== "skill")) {
+          const glowR = n.r * (isDirectHover ? 2.1 : 1.7);
           const grd = ctx.createRadialGradient(
             n.x,
             n.y,
@@ -461,23 +820,25 @@ export function InteractiveGraph() {
             n.y,
             glowR,
           );
-          const glowCol =
+          grd.addColorStop(
+            0,
             n.group === "emerging"
-              ? col.glow
-              : isHov
-                ? "rgba(180,220,255,0.35)"
-                : col.glow;
-          grd.addColorStop(0, glowCol);
-          grd.addColorStop(1, "rgba(0,0,0,0)");
+              ? "rgba(180, 140, 255, 0.3)"
+              : "rgba(255, 255, 255, 0.25)",
+          );
+          grd.addColorStop(1, "rgba(0, 0, 0, 0)");
           ctx.beginPath();
           ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
           ctx.fillStyle = grd;
           ctx.fill();
         }
 
+        // Draw Node Geometry
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+
         if (n.group === "core") {
+          // Luminous Architectural Core
           const crd = ctx.createRadialGradient(
             n.x - n.r * 0.3,
             n.y - n.r * 0.3,
@@ -487,64 +848,158 @@ export function InteractiveGraph() {
             n.r,
           );
           crd.addColorStop(0, "#ffffff");
-          crd.addColorStop(1, "#d0d0d0");
+          crd.addColorStop(0.85, "#f1f5f9");
+          crd.addColorStop(1, "#e2e8f0");
           ctx.fillStyle = crd;
+          ctx.fill();
+
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.15)";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r + 5, 0, Math.PI * 2);
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (n.group === "domain") {
+          // Dark Slate Glass Hub
+          ctx.fillStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(30, 41, 59, 0.98)"
+              : "rgba(15, 23, 42, 0.95)";
+          ctx.fill();
+
+          ctx.lineWidth = isDirectHover || isHighlighted ? 1.8 : 1.2;
+          ctx.strokeStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(255, 255, 255, 0.9)"
+              : "rgba(255, 255, 255, 0.38)";
+          ctx.stroke();
+        } else if (n.group === "emerging") {
+          // Subtle Violet / Neural Emerging Paradigm
+          ctx.fillStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(45, 28, 68, 0.98)"
+              : "rgba(22, 14, 34, 0.94)";
+          ctx.fill();
+
+          ctx.lineWidth = isDirectHover || isHighlighted ? 1.6 : 1.1;
+          ctx.strokeStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(216, 180, 254, 0.95)"
+              : "rgba(168, 85, 247, 0.45)";
+          ctx.stroke();
         } else {
-          ctx.fillStyle = isHov
-            ? n.group === "emerging"
-              ? "rgba(50,30,80,0.98)"
-              : n.group === "domain"
-                ? "rgba(255,255,255,0.14)"
-                : "rgba(25,25,35,0.98)"
-            : col.fill;
+          // High-contrast Obsidian Technical Skill Disc
+          ctx.fillStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(30, 41, 59, 0.98)"
+              : "rgba(12, 16, 26, 0.92)";
+          ctx.fill();
+
+          ctx.lineWidth = isDirectHover || isHighlighted ? 1.5 : 1;
+          ctx.strokeStyle =
+            isDirectHover || isHighlighted
+              ? "rgba(255, 255, 255, 0.85)"
+              : "rgba(255, 255, 255, 0.18)";
+          ctx.stroke();
         }
-        ctx.fill();
 
-        ctx.lineWidth = isHov ? 1.8 : n.group === "core" ? 0 : 1.2;
-        ctx.strokeStyle = isHov
-          ? n.group === "emerging"
-            ? "rgba(200,160,255,0.85)"
-            : "rgba(160,200,255,0.85)"
-          : (domainStroke ?? col.stroke);
-        if (n.group !== "core") ctx.stroke();
-
-        const textScale = isHov ? 1.05 : 1;
+        // 4. Typography & Labels
         ctx.save();
         ctx.translate(n.x, n.y);
-        ctx.scale(textScale, textScale);
-        ctx.fillStyle = isHov
-          ? n.group === "emerging"
-            ? "#e0c8ff"
-            : "#f0f0f0"
-          : col.text;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const fontSize =
-          n.group === "core" ? 14 : n.group === "domain" ? 11 : 9.5;
-        const weight =
-          n.group === "core" ? "700" : n.group === "domain" ? "600" : "400";
-        ctx.font = `${weight} ${fontSize}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
 
-        const words = n.label.split(" ");
-        if (words.length > 1 && n.group !== "core") {
-          const mid = Math.ceil(words.length / 2);
-          ctx.fillText(words.slice(0, mid).join(" "), 0, -fontSize * 0.65);
-          ctx.fillText(words.slice(mid).join(" "), 0, fontSize * 0.65);
+        if (n.group === "core") {
+          ctx.fillStyle = "#090d16";
+          ctx.font =
+            "700 11.5px ui-sans-serif, system-ui, -apple-system, sans-serif";
+          ctx.fillText("Aman Akhter", 0, -4);
+
+          ctx.fillStyle = "rgba(9, 13, 22, 0.7)";
+          ctx.font = "600 7.5px ui-monospace, SFMono-Regular, monospace";
+          ctx.fillText("ARCHITECT", 0, 8);
+        } else if (n.group === "domain") {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+
+          const label = n.shortLabel || n.label;
+          const words = label.split(" ");
+          if (words.length > 1) {
+            ctx.fillText(words[0], 0, -5);
+            ctx.fillText(words.slice(1).join(" "), 0, 6);
+          } else {
+            ctx.fillText(label, 0, 0);
+          }
         } else {
-          ctx.fillText(n.label, 0, 0);
+          ctx.fillStyle =
+            n.group === "emerging"
+              ? isHighlighted
+                ? "#f3e8ff"
+                : "#d8b4fe"
+              : isDirectHover || isHighlighted
+                ? "#ffffff"
+                : "#cbd5e1";
+
+          const fontSize = isMobile ? 8.5 : 9.5;
+          ctx.font = `500 ${fontSize}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+
+          const words = n.label.split(" ");
+          if (words.length > 1 && n.label.length > 8) {
+            const mid = Math.ceil(words.length / 2);
+            ctx.fillText(words.slice(0, mid).join(" "), 0, -fontSize * 0.55);
+            ctx.fillText(words.slice(mid).join(" "), 0, fontSize * 0.55);
+          } else {
+            ctx.fillText(n.label, 0, 0);
+          }
         }
+
+        ctx.restore();
         ctx.restore();
       });
     };
 
-    const loop = () => {
-      simulate();
-      draw();
+    let inView = true;
+    const loop = (time: number) => {
+      frameRef.current = 0;
+      if (!inView || document.hidden) return;
+      simulate(time);
+      draw(time);
       frameRef.current = requestAnimationFrame(loop);
     };
-    loop();
+    const startLoop = () => {
+      if (!frameRef.current && inView && !document.hidden) {
+        frameRef.current = requestAnimationFrame(loop);
+      }
+    };
+    const stopLoop = () => {
+      if (frameRef.current) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = 0;
+      }
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries[0]?.isIntersecting ?? true;
+        if (inView) startLoop();
+        else stopLoop();
+      },
+      { threshold: 0.05 },
+    );
+    const onVisibilityChange = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    if (containerRef.current) io.observe(containerRef.current);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    startLoop();
 
-    const toCanvasPos = (e: MouseEvent) => {
+    // ── Pointer Handlers ────────────────────────────────────────────────────
+    const toCanvasPos = (e: MouseEvent | Touch) => {
       const rect = canvas.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
@@ -564,11 +1019,13 @@ export function InteractiveGraph() {
       const { x, y } = toCanvasPos(e);
       mouseRef.current.x = x;
       mouseRef.current.y = y;
+
       if (mouseRef.current.dragged) {
         mouseRef.current.dragged.x = x;
         mouseRef.current.dragged.y = y;
         return;
       }
+
       const ns = nodesRef.current;
       let hov: PhysNode | null = null;
       for (let i = 0; i < ns.length; i++) {
@@ -579,25 +1036,32 @@ export function InteractiveGraph() {
         n.hovered = hit;
         if (hit) hov = n;
       }
+
       canvas.style.cursor = hov ? "grab" : "crosshair";
-      setHoveredLabel(hov ? (hov as PhysNode).label : null);
+      setHoveredNode(hov);
     };
 
     const onDown = (e: MouseEvent) => {
       const { x, y } = toCanvasPos(e);
+      mouseRef.current.isDown = true;
       const hit = hitNode(x, y);
       if (hit) {
         mouseRef.current.dragged = hit;
         canvas.style.cursor = "grabbing";
+
+        // Clicking a node toggles its highlight
+        setActiveFilter((prev) => (prev === hit.id ? null : hit.id));
+      } else {
+        // Clicking canvas background clears selection
+        setActiveFilter(null);
       }
     };
 
     const onUp = () => {
       if (mouseRef.current.dragged) {
-        mouseRef.current.dragged.pinned =
-          mouseRef.current.dragged.id === "core";
         mouseRef.current.dragged = null;
       }
+      mouseRef.current.isDown = false;
       canvas.style.cursor = "crosshair";
     };
 
@@ -605,11 +1069,47 @@ export function InteractiveGraph() {
       mouseRef.current.x = -9999;
       mouseRef.current.y = -9999;
       mouseRef.current.dragged = null;
+      mouseRef.current.isDown = false;
       nodesRef.current.forEach((n) => {
         n.hovered = false;
       });
-      setHoveredLabel(null);
+      setHoveredNode(null);
       canvas.style.cursor = "crosshair";
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        const { x, y } = toCanvasPos(touch);
+        mouseRef.current.x = x;
+        mouseRef.current.y = y;
+        if (mouseRef.current.dragged) {
+          mouseRef.current.dragged.x = x;
+          mouseRef.current.dragged.y = y;
+          e.preventDefault();
+        }
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        const { x, y } = toCanvasPos(touch);
+        const hit = hitNode(x, y);
+        if (hit) {
+          mouseRef.current.dragged = hit;
+          setHoveredNode(hit);
+          setActiveFilter((prev) => (prev === hit.id ? null : hit.id));
+          e.preventDefault();
+        }
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (mouseRef.current.dragged) {
+        mouseRef.current.dragged = null;
+      }
+      setHoveredNode(null);
     };
 
     canvas.addEventListener("mousemove", onMove);
@@ -617,117 +1117,285 @@ export function InteractiveGraph() {
     window.addEventListener("mouseup", onUp);
     canvas.addEventListener("mouseleave", onLeave);
 
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    canvas.addEventListener("touchstart", onTouchStart, { passive: false });
+    window.addEventListener("touchend", onTouchEnd);
+
     return () => {
-      cancelAnimationFrame(frameRef.current);
+      stopLoop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("mousemove", onMove);
       canvas.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
       canvas.removeEventListener("mouseleave", onLeave);
+
+      canvas.removeEventListener("touchmove", onTouchMove);
+      canvas.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
     };
-  }, [reduced, initNodes]);
+  }, [reduced, initNodes, links, skillNodes]);
+
+  // Derived highlighted set for reduced-motion view
+  const currentHighlightedIds = computeHighlightedIds(
+    activeFilter,
+    hoveredNode,
+    nodesRef.current,
+    skillNodes,
+    links,
+  );
 
   return (
-    <section id="graph" className="scroll-mt-24 py-24 w-full">
-      <div className="mx-auto w-full max-w-6xl px-5 md:px-10 flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-        <div>
-          <div className="flex items-baseline gap-4">
-            <span className="font-mono text-[0.68rem] accent-text">05.5</span>
-            <span className="eyebrow">Knowledge Graph</span>
-          </div>
-          <SplitText
-            as="h2"
-            text="The network of systems."
-            className="display-lg mt-6"
-          />
-        </div>
-        <div className="flex flex-col gap-3 max-w-xs">
-          <p className="body-lg">
-            An interactive map of my technical ecosystem — every domain, skill,
-            and connection.
-          </p>
-          <p className="font-mono text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-            Drag nodes · hover to highlight · live simulation
-          </p>
-        </div>
-      </div>
+    <Section
+      id="graph"
+      index="08"
+      title="The network of systems."
+      kicker="08 — Technical Topology"
+    >
+      <p className="mb-6 max-w-xl text-sm text-muted-foreground">
+        An interactive topological map of architectural domains, production
+        runtimes, and engineering competencies — live simulated in real-time.
+      </p>
 
-      {/* Legend */}
-      <div className="mx-auto w-full max-w-6xl px-5 md:px-10 mb-6 flex flex-wrap gap-x-6 gap-y-2">
-        {(
-          [
-            { label: "Core", dot: "bg-white", text: "text-foreground" },
-            {
-              label: "Domain",
-              dot: "border border-white/40 bg-white/10",
-              text: "text-foreground/80",
-            },
-            {
-              label: "Skill",
-              dot: "border border-white/20 bg-background",
-              text: "text-muted-foreground",
-            },
-            {
-              label: "Emerging",
-              dot: "border border-[oklch(0.74_0.16_285)/0.4] bg-[oklch(0.30_0.02_285)/0.4]",
-              text: "text-[oklch(0.74_0.16_285)]",
-            },
-          ] as const
-        ).map((item) => (
-          <div key={item.label} className="flex items-center gap-2">
-            <span className={`size-2.5 rounded-full shrink-0 ${item.dot}`} />
-            <span
-              className={`font-mono text-[0.62rem] uppercase tracking-widest ${item.text}`}
-            >
-              {item.label}
+      {/* Selectable Type Highlights & Filter Bar */}
+      <div className="mb-4 flex flex-col gap-3">
+        {/* Row 1: Subsystem Domain Types + Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[0.6rem] uppercase tracking-widest text-muted-foreground/60 mr-1 hidden sm:inline">
+              DOMAIN:
             </span>
+            <button
+              type="button"
+              onClick={() => setActiveFilter(null)}
+              className={cn(
+                "px-2.5 py-1 rounded font-mono text-[0.62rem] uppercase tracking-wider transition-colors border",
+                activeFilter === null
+                  ? "border-foreground bg-foreground text-background font-semibold"
+                  : "border-border/40 bg-surface/50 text-muted-foreground hover:text-foreground hover:border-border",
+              )}
+            >
+              All
+            </button>
+            {DOMAINS.map((d) => {
+              const isActive = activeFilter === d.id;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setActiveFilter(isActive ? null : d.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded font-mono text-[0.62rem] uppercase tracking-wider transition-colors border",
+                    isActive
+                      ? "border-foreground bg-foreground/15 text-foreground font-semibold shadow-[0_0_12px_rgba(255,255,255,0.15)]"
+                      : "border-border/40 bg-surface/50 text-muted-foreground hover:text-foreground hover:border-border",
+                  )}
+                >
+                  {d.shortLabel}
+                </button>
+              );
+            })}
           </div>
-        ))}
+
+          {/* Action Controls & Telemetry Stats */}
+          <div className="flex items-center gap-3 ml-auto">
+            <span className="hidden lg:inline font-mono text-[0.62rem] uppercase tracking-widest text-muted-foreground/60">
+              {allNodes.length} Nodes · {links.length} Links
+            </span>
+            <button
+              type="button"
+              onClick={recenter}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-border/40 bg-surface/50 font-mono text-[0.62rem] uppercase tracking-wider text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+              title="Reset constellation to default positions"
+            >
+              <RotateCcw className="size-3" />
+              <span>Recenter</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2: Node Classification Types */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[0.62rem] uppercase tracking-[0.16em] text-muted-foreground">
+          <span className="text-muted-foreground/60 text-[0.6rem] mr-0.5">
+            TYPE:
+          </span>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveFilter(
+                activeFilter === "group:core" ? null : "group:core",
+              )
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors",
+              activeFilter === "group:core"
+                ? "text-foreground font-semibold bg-foreground/10"
+                : "hover:text-foreground",
+            )}
+          >
+            <span className="size-2 rounded-full bg-foreground" />
+            <span>Core System</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveFilter(
+                activeFilter === "group:domain" ? null : "group:domain",
+              )
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors",
+              activeFilter === "group:domain"
+                ? "text-foreground font-semibold bg-foreground/10"
+                : "hover:text-foreground",
+            )}
+          >
+            <span className="size-2 rounded-full border border-foreground/60 bg-foreground/15" />
+            <span>Domain Hubs</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveFilter(
+                activeFilter === "group:skill" ? null : "group:skill",
+              )
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors",
+              activeFilter === "group:skill"
+                ? "text-foreground font-semibold bg-foreground/10"
+                : "hover:text-foreground",
+            )}
+          >
+            <span className="size-2 rounded-full border border-foreground/30 bg-surface" />
+            <span>Production Skills</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveFilter(
+                activeFilter === "group:emerging" ? null : "group:emerging",
+              )
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors",
+              activeFilter === "group:emerging"
+                ? "text-purple-300 font-semibold bg-purple-950/40"
+                : "text-purple-300/80 hover:text-purple-300",
+            )}
+          >
+            <span className="size-2 rounded-full border border-purple-400/80 bg-purple-950/60" />
+            <span>Emerging / AI</span>
+          </button>
+        </div>
       </div>
 
+      {/* Main Graph Panel */}
       <div
         ref={containerRef}
-        className="w-full h-[620px] md:h-[680px] border-y border-border/40 relative overflow-hidden"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 60% at 50% 50%, oklch(0.18 0.02 260 / 0.6) 0%, oklch(0.12 0.01 260) 100%)",
-        }}
+        className="panel relative w-full h-[580px] md:h-[660px] overflow-hidden"
       >
-        <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-transparent to-background/80 pointer-events-none z-10" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background/60 via-transparent to-background/60 pointer-events-none z-10" />
+        {/* Ambient Dark Core Lighting */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-40"
+          style={{
+            background:
+              "radial-gradient(ellipse 70% 60% at 50% 50%, color-mix(in oklab, var(--surface-2) 60%, transparent) 0%, transparent 100%)",
+          }}
+        />
 
-        {hoveredLabel && (
-          <div className="absolute top-5 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-surface/90 border border-border/60 backdrop-blur-md">
-            <p className="font-mono text-[0.68rem] uppercase tracking-widest text-foreground">
-              {hoveredLabel}
-            </p>
-          </div>
-        )}
+        {/* Technical Coordinate Scale Legend at Top-Left */}
+        <div className="absolute top-4 left-5 pointer-events-none z-10 flex flex-col gap-0.5 font-mono text-[0.6rem] uppercase tracking-widest text-muted-foreground/50">
+          <span>{"ARCH // SYSTEM_TOPOLOGY_V2"}</span>
+          <span>MODE: FREE_FLOATING_CONSTELLATION</span>
+        </div>
 
+        {/* Dynamic Telemetry HUD at Top-Right */}
+        <div className="absolute top-4 right-5 pointer-events-none z-10 font-mono text-[0.62rem] uppercase tracking-widest">
+          {hoveredNode ? (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-border/60 bg-surface/90 backdrop-blur-md text-foreground">
+              <span className="size-1.5 rounded-full bg-foreground animate-pulse" />
+              <span className="font-semibold">{hoveredNode.label}</span>
+              <span className="text-muted-foreground/50">/</span>
+              <span className="text-muted-foreground">
+                {hoveredNode.group === "core"
+                  ? "SYSTEM CORE"
+                  : hoveredNode.group === "domain"
+                    ? "DOMAIN HUB"
+                    : hoveredNode.group === "emerging"
+                      ? "EMERGING TECH"
+                      : "PRODUCTION RUNTIME"}
+              </span>
+            </div>
+          ) : activeFilter ? (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-border/60 bg-surface/90 backdrop-blur-md text-foreground">
+              <span className="size-1.5 rounded-full bg-foreground animate-pulse" />
+              <span className="text-muted-foreground">HIGHLIGHT:</span>
+              <span className="font-semibold text-foreground">
+                {activeFilter.startsWith("group:")
+                  ? activeFilter.replace("group:", "").toUpperCase()
+                  : (DOMAINS.find((d) => d.id === activeFilter)?.shortLabel ??
+                    activeFilter)}
+              </span>
+              <span className="text-muted-foreground/50">/</span>
+              <span className="text-muted-foreground">ACTIVE</span>
+            </div>
+          ) : (
+            <span className="text-muted-foreground/40 hidden sm:inline">
+              SELECT TYPE TO HIGHLIGHT · DRAG NODES
+            </span>
+          )}
+        </div>
+
+        {/* Reduced Motion Accessible Fallback */}
         {reduced ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-4 text-center p-8">
-            <p className="font-mono text-[0.68rem] uppercase tracking-widest text-muted-foreground">
-              Graph disabled — reduced motion preference active
+          <div className="w-full h-full flex flex-col items-center justify-center gap-6 text-center p-8">
+            <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+              Technical Knowledge Graph (Reduced Motion Mode)
             </p>
-            <div className="flex flex-wrap gap-2 justify-center max-w-lg">
-              {SKILL_NODES.slice(0, 20).map((s) => (
-                <span
-                  key={s.id}
-                  className="font-mono text-[0.62rem] uppercase tracking-wide border border-border/40 px-3 py-1 rounded-full text-muted-foreground"
-                >
-                  {s.label}
-                </span>
-              ))}
+            <div className="flex flex-wrap gap-2 justify-center max-w-2xl">
+              {allNodes.map((node) => {
+                const isHighlighted =
+                  currentHighlightedIds.size === 0 ||
+                  currentHighlightedIds.has(node.id);
+                return (
+                  <span
+                    key={node.id}
+                    className={cn(
+                      "pill font-mono text-xs transition-opacity",
+                      node.group === "core" &&
+                        "border-foreground text-foreground font-semibold",
+                      node.group === "emerging" &&
+                        "text-purple-300 border-purple-500/40",
+                      !isHighlighted && "opacity-25",
+                    )}
+                  >
+                    {node.label}
+                  </span>
+                );
+              })}
             </div>
           </div>
         ) : (
-          <canvas
-            ref={canvasRef}
-            className="block w-full h-full touch-none"
-            style={{ cursor: "crosshair" }}
-          />
+          <>
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label={`Interactive knowledge graph displaying ${allNodes.length} architectural domains and skills across Backend, Frontend, Databases, Cloud, Real-Time, and AI/ML.`}
+              className="block w-full h-full touch-none cursor-crosshair"
+            />
+            <p className="sr-only">
+              Technical skills mapped across domains:{" "}
+              {skillNodes.map((n) => n.label).join(", ")}.
+            </p>
+          </>
         )}
       </div>
-    </section>
+    </Section>
   );
 }
