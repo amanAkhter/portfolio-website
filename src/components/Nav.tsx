@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { dispatchOpenCommandPalette } from "@/components/CommandPalette";
 import { Logo } from "@/components/Logo";
 import { ResumeSlot } from "@/components/ResumeSlot";
 import { otherMode, useModeStore } from "@/store/mode";
@@ -35,13 +36,20 @@ const SECTIONS: Record<
 export function Nav({
   resumeIsPublic,
   resumeUrl,
+  modeLabels = { build: "Build", being: "Being" },
+  sectionLabels = {},
 }: {
   resumeIsPublic: boolean;
   resumeUrl: string;
+  modeLabels?: { build: string; being: string };
+  sectionLabels?: Record<string, string>;
 }) {
   const mode = useModeStore((s) => s.mode);
   const requestSwitch = useModeStore((s) => s.requestSwitch);
-  const items = SECTIONS[mode];
+  const items = SECTIONS[mode].map((s) => ({
+    ...s,
+    label: sectionLabels[s.id] ?? s.label,
+  }));
 
   return (
     <header className="fixed inset-x-0 top-0 z-[80] px-4 pt-4 md:px-8 md:pt-6">
@@ -75,12 +83,21 @@ export function Nav({
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <button
             type="button"
+            onClick={dispatchOpenCommandPalette}
+            data-cursor="Search"
+            aria-label="Open command palette (Cmd+K)"
+            className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-surface-2/50 px-3 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground lg:inline-flex"
+          >
+            <span>⌘K</span>
+          </button>
+          <button
+            type="button"
             data-cursor="Switch"
             onClick={(e) =>
               requestSwitch(otherMode(mode), { x: e.clientX, y: e.clientY })
             }
             className="relative flex items-center gap-1 rounded-full border border-border p-1 font-mono text-[0.62rem] uppercase tracking-[0.18em]"
-            aria-label={`Switch to ${otherMode(mode)} mode`}
+            aria-label={`Switch to ${modeLabels[otherMode(mode)]} mode`}
           >
             {(["build", "being"] as const).map((m) => (
               <span key={m} className="relative px-2.5 py-1">
@@ -102,7 +119,7 @@ export function Nav({
                       mode === m ? "var(--accent)" : "var(--muted-foreground)",
                   }}
                 >
-                  {m}
+                  {modeLabels[m]}
                 </span>
               </span>
             ))}

@@ -1,40 +1,74 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HeroPortrait } from "@/components/Hero";
+import { ResumeSlot } from "@/components/ResumeSlot";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { PersonalData, ProfessionalData } from "@/lib/content/types";
 import { otherMode, useModeStore } from "@/store/mode";
 import type { SiteConfigHero } from "@/types/site";
+
+const DEFAULT_CAREER_START_MS = new Date("2021-06-01T00:00:00Z").getTime();
+
+function resolveCareerStartMs(
+  experience: ProfessionalData["experience"],
+): number {
+  const candidates = experience
+    .map((e) => e.period?.start)
+    .filter((s): s is string => Boolean(s))
+    .map((s) => Date.parse(s))
+    .filter((ms) => !Number.isNaN(ms) && ms > 0);
+  if (candidates.length === 0) return DEFAULT_CAREER_START_MS;
+  return Math.min(...candidates, DEFAULT_CAREER_START_MS);
+}
 
 export function HomeHero({
   professional,
   personal,
   hero,
+  modeLabels = { build: "Build", being: "Being" },
+  resumeIsPublic = false,
+  resumeUrl = "",
 }: {
   professional: ProfessionalData;
   personal: PersonalData;
   hero: SiteConfigHero | null;
+  modeLabels?: { build: string; being: string };
+  resumeIsPublic?: boolean;
+  resumeUrl?: string;
 }) {
   const mode = useModeStore((s) => s.mode);
   const requestSwitch = useModeStore((s) => s.requestSwitch);
+  const reduced = useReducedMotion();
+  const careerStartMs = useMemo(
+    () => resolveCareerStartMs(professional.experience),
+    [professional.experience],
+  );
   const buildLines = [
-    professional.profile.headline,
-    professional.profile.alternatePositioning,
+    professional.profile.headline || "Full Stack Software Engineer",
+    professional.profile.alternatePositioning ||
+      "Systems & Backend Architecture",
     "Architecture, APIs, infrastructure — end to end.",
   ];
-  const lines = mode === "build" ? buildLines : personal.profile.oneLiners;
+  const lines =
+    mode === "build"
+      ? buildLines
+      : personal.profile.oneLiners.length > 0
+        ? personal.profile.oneLiners
+        : ["Software Engineer by profession. Systems builder by obsession."];
   const [i, setI] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: mode is intentionally a re-run trigger (resets the ticker on mode switch), not read in the body
   useEffect(() => {
     setI(0);
+    if (reduced || lines.length <= 1) return;
     const t = window.setInterval(
       () => setI((v) => (v + 1) % lines.length),
       3800,
     );
     return () => window.clearInterval(t);
-  }, [mode, lines.length]);
+  }, [mode, lines.length, reduced]);
 
   return (
     <section
@@ -52,7 +86,9 @@ export function HomeHero({
             animate={{ opacity: 1, y: 0 }}
             className="eyebrow"
           >
-            {mode === "build" ? "01 — Build" : "01 — Being"}
+            {mode === "build"
+              ? `01 — ${modeLabels.build}`
+              : `01 — ${modeLabels.being}`}
           </motion.p>
 
           <h1 className="display mt-5 text-[clamp(3rem,11vw,7.5rem)]">
@@ -136,15 +172,21 @@ export function HomeHero({
               }
               className="pill px-5 py-2.5 font-mono text-[0.7rem] uppercase tracking-[0.18em]"
             >
-              Switch to {otherMode(mode)}
+              Switch to {modeLabels[otherMode(mode)]}
             </button>
+            <div className="sm:hidden">
+              <ResumeSlot
+                resumeIsPublic={resumeIsPublic}
+                resumeUrl={resumeUrl}
+              />
+            </div>
           </div>
 
           <div className="mt-6 flex items-center gap-3">
             <span className="font-mono text-[0.62rem] uppercase tracking-[0.24em] text-muted-foreground">
               {mode === "build" ? "Active Experience:" : "Identity Matrix:"}
             </span>
-            <LiveTicker mode={mode} />
+            <LiveTicker mode={mode} startMs={careerStartMs} />
           </div>
         </div>
 
@@ -167,23 +209,33 @@ export function HomeHero({
   );
 }
 
-function LiveTicker({ mode }: { mode: "build" | "being" }) {
-  const [years, setYears] = useState(() => {
-    const start = new Date("2021-06-01T00:00:00Z").getTime();
-    return (Date.now() - start) / (1000 * 60 * 60 * 24 * 365.25);
-  });
+function formatYears(startMs: number): string {
+  return ((Date.now() - startMs) / (1000 * 60 * 60 * 24 * 365.25)).toFixed(6);
+}
+
+function LiveTicker({
+  mode,
+  startMs,
+}: {
+  mode: "build" | "being";
+  startMs: number;
+}) {
+  const reduced = useReducedMotion();
+  const valueRef = useRef<HTMLSpanElement>(null);
+  const initialYears = useMemo(() => formatYears(startMs), [startMs]);
 
   useEffect(() => {
     if (mode !== "build") return;
-    let raf: number;
-    const start = new Date("2021-06-01T00:00:00Z").getTime();
-    const tick = () => {
-      setYears((Date.now() - start) / (1000 * 60 * 60 * 24 * 365.25));
-      raf = requestAnimationFrame(tick);
+    const update = () => {
+      if (valueRef.current && !document.hidden) {
+        valueRef.current.textContent = formatYears(startMs);
+      }
     };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, [mode]);
+    update();
+    if (reduced) return;
+    const id = window.setInterval(update, 100);
+    return () => window.clearInterval(id);
+  }, [mode, startMs, reduced]);
 
   if (mode === "being") {
     return (
@@ -198,7 +250,9 @@ function LiveTicker({ mode }: { mode: "build" | "being" }) {
       suppressHydrationWarning
       className="font-mono text-xs tabular-nums tracking-tight accent-text"
     >
-      <span suppressHydrationWarning>{years.toFixed(6)}</span>{" "}
+      <span ref={valueRef} suppressHydrationWarning>
+        {initialYears}
+      </span>{" "}
       <span className="text-[0.65rem] text-muted-foreground">years</span>
     </span>
   );

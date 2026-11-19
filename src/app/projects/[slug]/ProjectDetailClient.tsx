@@ -2,6 +2,8 @@
 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ArrowUpRight, GitBranch, Globe } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -12,13 +14,16 @@ import { SplitText } from "@/components/SplitText";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   DEFAULT_ARCHITECTURE_LAYERS,
+  DEFAULT_PROJECT_DECISIONS,
   getProjectSlug,
   getProjectTone,
   PROJECT_ARCHITECTURE_LAYERS,
+  PROJECT_DECISIONS,
   PROJECT_METRICS,
   type ProjectItem,
 } from "@/lib/projects";
 import { cn } from "@/lib/utils/cn";
+import { isNextOptimizableImageUrl } from "@/lib/utils/images";
 
 function Chip({
   children,
@@ -79,12 +84,18 @@ export default function ProjectDetailClient({
 
   const architectureLayers =
     PROJECT_ARCHITECTURE_LAYERS[slug] ?? DEFAULT_ARCHITECTURE_LAYERS;
-  const metrics = PROJECT_METRICS[slug] ?? [
-    { label: "Role", value: "Full Stack Engineer" },
-    { label: "Domain", value: project.categories[0] ?? "System" },
-    { label: "Platform", value: "Production Web / Cloud" },
-    { label: "Status", value: "Shipped & Operational" },
-  ];
+  const decisions =
+    project.decisions ?? PROJECT_DECISIONS[slug] ?? DEFAULT_PROJECT_DECISIONS;
+  const metrics = project.metrics ??
+    PROJECT_METRICS[slug] ?? [
+      { label: "Role", value: "Full Stack Engineer" },
+      { label: "Domain", value: project.categories[0] ?? "System" },
+      { label: "Platform", value: "Production Web / Cloud" },
+      { label: "Status", value: "Shipped & Operational" },
+    ];
+  const hasLiveLink = Boolean(project.links?.live);
+  const hasRepoLink = Boolean(project.links?.repo);
+  const mediaItems = project.media ?? [];
 
   const prevSlug = prevProject ? getProjectSlug(prevProject.name) : null;
   const nextSlug = nextProject ? getProjectSlug(nextProject.name) : null;
@@ -151,6 +162,37 @@ export default function ProjectDetailClient({
           <h1 className="display-xl mt-4 text-white" data-enter>
             {project.name}
           </h1>
+
+          {(hasLiveLink || hasRepoLink) && (
+            <div className="mt-6 flex flex-wrap items-center gap-3" data-enter>
+              {hasLiveLink ? (
+                <a
+                  href={project.links?.live}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-cursor="Open"
+                  className="group inline-flex items-center gap-2 rounded-full border border-white/25 bg-white px-5 py-2 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.02]"
+                >
+                  <Globe className="size-3.5" aria-hidden="true" />
+                  <span>Live system</span>
+                  <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </a>
+              ) : null}
+              {hasRepoLink ? (
+                <a
+                  href={project.links?.repo}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-cursor="Open"
+                  className="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-2 font-mono text-[0.66rem] uppercase tracking-[0.18em] text-white backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/15"
+                >
+                  <GitBranch className="size-3.5" aria-hidden="true" />
+                  <span>Repository</span>
+                  <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </a>
+              ) : null}
+            </div>
+          )}
 
           <span
             aria-hidden
@@ -222,31 +264,115 @@ export default function ProjectDetailClient({
           </Reveal>
         )}
 
-        {/* 04 — Architecture Highlights */}
+        {/* 04 — Architecture & Data Flow */}
         <Reveal className="mt-24">
+          <SectionLabel index="04">System Topology</SectionLabel>
           <SplitText
             as="h2"
-            text="Architecture highlights."
+            text="Architecture & data flow."
             className="display-md"
           />
-          <div className="mt-8 flex flex-col gap-3">
-            {architectureLayers.map((layer, i) => (
-              <div
-                key={layer}
-                className="glass-soft flex items-center gap-4 rounded-2xl px-6 py-4.5 border border-border/60 transition-all hover:border-accent/40"
-                style={{ marginLeft: `${Math.min(i, 3) * 16}px` }}
+          <div className="relative mt-8 pl-6 md:pl-8">
+            <div
+              aria-hidden
+              className="absolute bottom-4 left-2 top-4 w-px"
+              style={{
+                background:
+                  "linear-gradient(180deg, var(--accent), color-mix(in oklab, var(--glow) 40%, transparent), transparent)",
+              }}
+            />
+            <div className="flex flex-col gap-3">
+              {architectureLayers.map((layer, i) => (
+                <div
+                  key={layer}
+                  className="glass-soft relative flex items-center justify-between gap-4 rounded-2xl border border-border/60 px-6 py-4.5 transition-all hover:border-accent/40"
+                >
+                  <span
+                    aria-hidden
+                    className="absolute -left-[22px] size-2 rounded-full border border-accent bg-background md:-left-[30px]"
+                  />
+                  <div className="flex items-center gap-4">
+                    <span className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.2em] accent-text">
+                      L{String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-sm text-foreground/90">{layer}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+
+        {/* 05 — Architectural Trade-offs (ADRs) */}
+        <Reveal className="mt-24">
+          <SectionLabel index="05">Engineering Trade-offs</SectionLabel>
+          <SplitText
+            as="h2"
+            text="Decisions under constraint."
+            className="display-md"
+          />
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
+            {decisions.map((item, i) => (
+              <article
+                key={item.decision}
+                className="panel flex flex-col justify-between gap-5 p-6 md:p-7"
               >
-                <span className="size-2 rounded-full bg-accent shadow-[0_0_10px_var(--accent)] shrink-0" />
-                <span className="text-sm text-foreground/85">{layer}</span>
-              </div>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[0.62rem] uppercase tracking-[0.2em] accent-text">
+                      ADR — {String(i + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <h3 className="display mt-3 text-xl md:text-2xl">
+                    {item.decision}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                    {item.rationale}
+                  </p>
+                </div>
+                <div className="border-t border-border/60 pt-4">
+                  <span className="font-mono text-[0.58rem] uppercase tracking-[0.18em] text-muted-foreground/70">
+                    Trade-off
+                  </span>
+                  <p className="mt-1.5 text-xs leading-relaxed text-foreground/80">
+                    {item.tradeoff}
+                  </p>
+                </div>
+              </article>
             ))}
           </div>
         </Reveal>
 
-        {/* 05 — Next Project Showcase (if available) */}
+        {/* 06 — System Visuals (when attached in CMS) */}
+        {mediaItems.length > 0 && (
+          <Reveal className="mt-24">
+            <SectionLabel index="06">Visual Artifacts</SectionLabel>
+            <div className="mt-6 grid gap-5 md:grid-cols-2">
+              {mediaItems.map((src, i) => (
+                <div
+                  key={src}
+                  className="panel relative aspect-video overflow-hidden border border-border/60"
+                >
+                  <Image
+                    src={src}
+                    alt={`${project.name} interface artifact ${i + 1}`}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    unoptimized={!isNextOptimizableImageUrl(src)}
+                    className="object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        )}
+
+        {/* Next Project Showcase (if available) */}
         {nextProject && nextSlug && nextTone && (
           <Reveal className="mt-28">
-            <SectionLabel index="05">Next Production System</SectionLabel>
+            <SectionLabel index={mediaItems.length > 0 ? "07" : "06"}>
+              Next Production System
+            </SectionLabel>
             <div className="mt-6">
               <Link
                 href={`/projects/${nextSlug}`}

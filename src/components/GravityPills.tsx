@@ -116,7 +116,10 @@ export function GravityPills({
     ro.observe(container);
 
     let raf = 0;
+    let inView = true;
     const step = () => {
+      raf = 0;
+      if (!inView || document.hidden) return;
       const gravity = 0.34;
       for (const b of bodies) {
         if (b !== dragging) {
@@ -189,6 +192,31 @@ export function GravityPills({
       raf = requestAnimationFrame(step);
     };
 
+    const startLoop = () => {
+      if (!raf && inView && !document.hidden) {
+        raf = requestAnimationFrame(step);
+      }
+    };
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries[0]?.isIntersecting ?? true;
+        if (inView) startLoop();
+        else stopLoop();
+      },
+      { threshold: 0.05 },
+    );
+    const onVisibilityChange = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+
     if (reduced) {
       // Static settled layout instead of physics.
       let x = 8;
@@ -204,11 +232,15 @@ export function GravityPills({
         b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0)`;
       }
     } else {
-      raf = requestAnimationFrame(step);
+      io.observe(container);
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      startLoop();
     }
 
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       ro.disconnect();
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerleave", onPointerLeave);
@@ -223,6 +255,9 @@ export function GravityPills({
       className="panel relative w-full touch-none overflow-hidden"
       style={{ height }}
     >
+      <p className="sr-only">
+        Technical skills under gravity: {pills.map((p) => p.label).join(", ")}.
+      </p>
       <div className="pointer-events-none absolute inset-0 grade-bg opacity-60" />
       {pills.map((p) => (
         <span
