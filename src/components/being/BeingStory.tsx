@@ -1,16 +1,19 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ArrowUpRight } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useState } from "react";
+import { DecodeText } from "@/components/DecodeText";
 import { HorizontalScroll } from "@/components/HorizontalScroll";
 import { Reveal } from "@/components/Reveal";
 import { Section } from "@/components/Section";
+import { SectionDivider } from "@/components/SectionDivider";
 import { SplitText } from "@/components/SplitText";
 import { TiltedCard } from "@/components/TiltedCard";
 import type { PersonalData } from "@/lib/content/types";
 import { externalLinks } from "@/lib/content/types";
+import { isNextOptimizableImageUrl } from "@/lib/utils/images";
 
 // fixed radial burst offsets for the Patronus reveal's sparkle animation --
 // deterministic (not Math.random() at render time) so it's the same shape
@@ -30,102 +33,27 @@ const PATRONUS_SPARKLES = Array.from({ length: 10 }, (_, i) => {
 /* Abstract scroll-reactive divider                                     */
 /* ------------------------------------------------------------------ */
 
-function AbstractDivider({ variant = 0 }: { variant?: number }) {
-  const lineRef = useRef<SVGLineElement>(null);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (reduced || !ref.current || !lineRef.current) return;
-    gsap.registerPlugin(ScrollTrigger);
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        lineRef.current,
-        { strokeDashoffset: 800 },
-        {
-          strokeDashoffset: 0,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ref.current,
-            start: "top 80%",
-            end: "bottom 20%",
-            scrub: true,
-          },
-        },
-      );
-    });
-    return () => ctx.revert();
-  }, []);
-
-  const orbColor =
-    variant === 0
-      ? "oklch(0.7 0.22 322)"
-      : variant === 1
-        ? "oklch(0.72 0.2 285)"
-        : "oklch(0.68 0.21 305)";
-
-  return (
-    <div
-      ref={ref}
-      className="relative flex items-center justify-center overflow-hidden py-6"
-    >
-      {/* Ambient orb */}
-      <div
-        aria-hidden
-        className="orb-drift pointer-events-none absolute h-[260px] w-[260px] rounded-full blur-[100px] opacity-[0.12]"
-        style={{
-          background: `radial-gradient(circle, ${orbColor}, transparent 70%)`,
-          animationDelay: `${variant * -4}s`,
-        }}
-      />
-      {/* SVG line with scroll-driven stroke */}
-      <svg
-        aria-hidden="true"
-        className="relative w-full max-w-3xl overflow-visible"
-        height="2"
-        viewBox="0 0 800 2"
-        preserveAspectRatio="none"
-      >
-        <line
-          ref={lineRef}
-          x1="0"
-          y1="1"
-          x2="800"
-          y2="1"
-          stroke={orbColor}
-          strokeWidth="1"
-          strokeOpacity="0.4"
-          strokeDasharray="800"
-          strokeDashoffset="800"
-        />
-      </svg>
-    </div>
-  );
-}
-
 export function BeingStory({ d }: { d: PersonalData }) {
   return (
     <>
       <FeaturedStrip d={d} />
-      <AbstractDivider variant={0} />
+      <SectionDivider tone="being" variant={0} />
       <Mindset d={d} />
-      <AbstractDivider variant={1} />
+      <SectionDivider tone="being" variant={1} />
       <FunFacts d={d} />
-      <AbstractDivider variant={2} />
+      <SectionDivider tone="being" variant={2} />
       <Influences d={d} />
-      <AbstractDivider variant={0} />
+      <SectionDivider tone="being" variant={0} />
       <BeyondCode d={d} />
-      <AbstractDivider variant={1} />
+      <SectionDivider tone="being" variant={1} />
       <Music d={d} />
-      <AbstractDivider variant={2} />
+      <SectionDivider tone="being" variant={2} />
       <Books d={d} />
-      <AbstractDivider variant={0} />
+      <SectionDivider tone="being" variant={0} />
       <Movies d={d} />
-      <AbstractDivider variant={1} />
+      <SectionDivider tone="being" variant={1} />
       <HarryPotter d={d} />
-      <AbstractDivider variant={2} />
+      <SectionDivider tone="being" variant={2} />
       <Personality />
     </>
   );
@@ -184,49 +112,6 @@ function FeaturedStrip({ d }: { d: PersonalData }) {
       </div>
     </div>
   );
-}
-
-const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*+/<>";
-
-function DecodeText({ text }: { text: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.textContent = text;
-      return;
-    }
-    let frame = 0;
-    let raf = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0]?.isIntersecting) return;
-        observer.disconnect();
-        const run = () => {
-          frame += 1;
-          const revealed = Math.floor(frame / 1.6);
-          el.textContent = text
-            .split("")
-            .map((c, i) =>
-              i < revealed || c === " "
-                ? c
-                : (GLYPHS[Math.floor(Math.random() * GLYPHS.length)] ?? c),
-            )
-            .join("");
-          if (revealed <= text.length) raf = requestAnimationFrame(run);
-        };
-        raf = requestAnimationFrame(run);
-      },
-      { threshold: 0.4 },
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [text]);
-  return <span ref={ref}>{text}</span>;
 }
 
 function Mindset({ d }: { d: PersonalData }) {
@@ -317,7 +202,7 @@ function Influences({ d }: { d: PersonalData }) {
   ];
 
   return (
-    <section id="influences" className="relative scroll-mt-24 py-24 md:py-32">
+    <section id="influences" className="relative scroll-mt-32 py-24 md:py-32">
       {/* Abstract ambient orb */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div
@@ -355,11 +240,13 @@ function Influences({ d }: { d: PersonalData }) {
           >
             {c.portraitMedia ? (
               <>
-                {/* biome-ignore lint/performance/noImgElement: arbitrary R2 URL, next/image's remote-pattern allowlist isn't worth it here */}
-                <img
+                <Image
                   src={c.portraitMedia}
                   alt={`Portrait of ${c.name}`}
-                  className="absolute inset-0 h-full w-full object-cover opacity-60"
+                  fill
+                  sizes="(max-width: 768px) 72vw, 360px"
+                  unoptimized={!isNextOptimizableImageUrl(c.portraitMedia)}
+                  className="object-cover opacity-60"
                 />
                 <div
                   className="absolute inset-0"
@@ -509,6 +396,7 @@ function Music({ d }: { d: PersonalData }) {
                           <audio
                             controls
                             src={m.audio.url}
+                            aria-label={`Play preview of ${m.title}`}
                             className="mt-2 h-8 w-full max-w-xs"
                           >
                             <track kind="captions" />
@@ -577,11 +465,13 @@ function ShelfCard({
       >
         {imageSrc ? (
           <>
-            {/* biome-ignore lint/performance/noImgElement: arbitrary R2 URL, next/image's remote-pattern allowlist isn't worth it here */}
-            <img
+            <Image
               src={imageSrc}
               alt={imageAlt}
-              className="absolute inset-0 h-full w-full object-cover"
+              fill
+              sizes="(max-width: 640px) 48vw, 24vw"
+              unoptimized={!isNextOptimizableImageUrl(imageSrc)}
+              className="object-cover"
             />
             <div
               className="absolute inset-0"
@@ -675,6 +565,36 @@ function Movies({ d }: { d: PersonalData }) {
   );
 }
 
+function ExternalProfileLink({
+  href,
+  label,
+  className = "",
+}: {
+  href: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      data-cursor="Open"
+      className={`pill group inline-flex w-fit shrink-0 items-center gap-2.5 self-start justify-self-start px-5 py-2.5 font-mono text-[0.68rem] uppercase tracking-[0.18em] text-foreground transition-all duration-300 hover:border-accent/60 hover:bg-surface-2 hover:shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--glow)_55%,transparent)] ${className}`.trim()}
+    >
+      <span
+        className="size-1.5 rounded-full bg-accent transition-transform duration-300 group-hover:scale-125"
+        aria-hidden="true"
+      />
+      <span>{label}</span>
+      <ArrowUpRight
+        className="size-3.5 text-muted-foreground transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
+        aria-hidden="true"
+      />
+    </a>
+  );
+}
+
 function HarryPotter({ d }: { d: PersonalData }) {
   const wand = d.funFacts.find((f) => f.category === "Wand");
   const patronus = d.funFacts.find((f) => f.category === "Patronus");
@@ -720,7 +640,7 @@ function HarryPotter({ d }: { d: PersonalData }) {
           </div>
         </Reveal>
 
-        <div className="grid gap-5">
+        <div className="flex flex-col gap-5">
           <Reveal variant="up" delay={0.08}>
             <div className="panel p-7">
               <p className="eyebrow">Wand</p>
@@ -733,19 +653,24 @@ function HarryPotter({ d }: { d: PersonalData }) {
           </Reveal>
 
           <Reveal variant="up" delay={0.16}>
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: verbatim migration from portfolio-new, full a11y pass is Phase 11 */}
-            {/* biome-ignore lint/a11y/useKeyWithClickEvents: verbatim migration from portfolio-new, full a11y pass is Phase 11 */}
-            <div
-              className="panel relative overflow-hidden p-7"
+            <button
+              type="button"
+              aria-expanded={revealed}
+              aria-label={
+                revealed
+                  ? `Patronus revealed: ${patronus?.value ?? "Russian Blue Cat"}. Press to hide.`
+                  : "Cast Expecto Patronum to reveal Patronus"
+              }
+              className="panel relative block w-full overflow-hidden p-7 text-left"
               onMouseEnter={() => setRevealed(true)}
               onClick={() => setRevealed((r) => !r)}
               data-cursor="Reveal"
             >
-              <p className="relative eyebrow">Patronus</p>
-              <div className="relative mt-3 flex min-h-10 items-center gap-5">
+              <span className="relative block eyebrow">Patronus</span>
+              <span className="relative mt-3 flex min-h-10 items-center gap-5">
                 <AnimatePresence mode="wait">
                   {revealed ? (
-                    <motion.h3
+                    <motion.span
                       key="p"
                       initial={{
                         opacity: 0,
@@ -754,30 +679,31 @@ function HarryPotter({ d }: { d: PersonalData }) {
                       }}
                       animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
                       transition={{ duration: 0.8 }}
-                      className="display text-3xl italic"
+                      className="display block text-3xl italic"
                       style={{
                         textShadow:
                           "0 0 24px color-mix(in oklab, var(--glow) 60%, transparent)",
                       }}
                     >
                       {patronus?.value}
-                    </motion.h3>
+                    </motion.span>
                   ) : (
                     <motion.span
                       key="h"
                       exit={{ opacity: 0 }}
                       className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground"
                     >
-                      Expecto Patronum — hover to cast
+                      Expecto Patronum — hover or activate to cast
                     </motion.span>
                   )}
                 </AnimatePresence>
-              </div>
+              </span>
 
               {/* casting rings */}
               <AnimatePresence>
                 {revealed ? (
-                  <motion.div
+                  <motion.span
+                    aria-hidden="true"
                     className="pointer-events-none absolute inset-0 flex items-center justify-center"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -806,7 +732,7 @@ function HarryPotter({ d }: { d: PersonalData }) {
                         }}
                       />
                     ))}
-                  </motion.div>
+                  </motion.span>
                 ) : null}
               </AnimatePresence>
 
@@ -816,6 +742,7 @@ function HarryPotter({ d }: { d: PersonalData }) {
                   ? PATRONUS_SPARKLES.map((p) => (
                       <motion.span
                         key={p.id}
+                        aria-hidden="true"
                         className="pointer-events-none absolute h-1 w-1 rounded-full"
                         style={{
                           left: "50%",
@@ -841,8 +768,9 @@ function HarryPotter({ d }: { d: PersonalData }) {
                   : null}
               </AnimatePresence>
 
-              <motion.div
-                className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full blur-2xl"
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-10 block h-40 w-40 rounded-full blur-2xl"
                 style={{
                   background:
                     "radial-gradient(circle, color-mix(in oklab, var(--glow) 55%, transparent), transparent 70%)",
@@ -853,18 +781,13 @@ function HarryPotter({ d }: { d: PersonalData }) {
                 }}
                 transition={{ duration: 0.9 }}
               />
-            </div>
+            </button>
           </Reveal>
 
-          <a
+          <ExternalProfileLink
             href={externalLinks.wizardingWorld}
-            target="_blank"
-            rel="noreferrer"
-            data-cursor="Open"
-            className="pill self-start font-mono text-[0.66rem] uppercase tracking-[0.18em]"
-          >
-            Wizarding World profile ↗
-          </a>
+            label="Wizarding World profile"
+          />
         </div>
       </div>
     </Section>
@@ -894,15 +817,11 @@ function Personality() {
             ahead. The same instinct that turns a product into an architecture
             diagram turns a personality result into a set of measurable traits.
           </p>
-          <a
+          <ExternalProfileLink
             href={externalLinks.sixteenPersonalities}
-            target="_blank"
-            rel="noreferrer"
-            data-cursor="Open"
-            className="pill mt-6 font-mono text-[0.66rem] uppercase tracking-[0.18em]"
-          >
-            16Personalities profile ↗
-          </a>
+            label="16Personalities profile"
+            className="mt-6"
+          />
         </div>
         <div className="space-y-5">
           {TRAITS.map((t, i) => (
