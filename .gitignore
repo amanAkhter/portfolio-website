@@ -46,3 +46,6 @@ next-env.d.ts
 # graphify tool output
 /graphify-out
 *.nopush.*
+
+# local temporary docs (kept locally, never pushed)
+/temp
