@@ -21,9 +21,13 @@ export function CustomCursor() {
   const lensLabelRef = useRef<HTMLSpanElement>(null);
   const coreRef = useRef<HTMLSpanElement>(null);
   const activeTextRef = useRef("");
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const evaluateTargetRef = useRef<((targetEl: Element | null) => void) | null>(
+    null,
+  );
+  const wasTransitioningRef = useRef(false);
   const mode = useMode();
-  const requestId = useModeStore((s) => s.requestId);
-  const lastCursorRequestId = useRef(requestId);
+  const transitioning = useModeStore((s) => s.transitioning);
 
   const accentColor =
     mode === "being"
@@ -31,16 +35,27 @@ export function CustomCursor() {
       : "oklch(0.74 0.17 235)"; // build mode electric cyan/blue
 
   useEffect(() => {
-    if (!requestId || requestId === lastCursorRequestId.current) {
-      lastCursorRequestId.current = requestId;
+    const label = labelRef.current;
+    const lensLabel = lensLabelRef.current;
+    if (transitioning) {
+      wasTransitioningRef.current = true;
+      if (label) {
+        gsap.to(label, { opacity: 0, duration: 0.1, overwrite: "auto" });
+      }
+      if (lensLabel) {
+        gsap.to(lensLabel, { opacity: 0, duration: 0.1, overwrite: "auto" });
+      }
       return;
     }
-    lastCursorRequestId.current = requestId;
-    const label = labelRef.current;
-    if (label) gsap.to(label, { opacity: 0, duration: 0.1 });
-    const lensLabel = lensLabelRef.current;
-    if (lensLabel) gsap.to(lensLabel, { opacity: 0, duration: 0.1 });
-  }, [requestId]);
+
+    if (wasTransitioningRef.current) {
+      wasTransitioningRef.current = false;
+      const last = lastPointerRef.current;
+      if (last) {
+        evaluateTargetRef.current?.(document.elementFromPoint(last.x, last.y));
+      }
+    }
+  }, [transitioning]);
 
   useEffect(() => {
     // Only run on fine-pointer devices (mouse/trackpad), not mobile touch
@@ -71,19 +86,14 @@ export function CustomCursor() {
 
     let isLensActive = false;
 
-    const onMove = (e: PointerEvent) => {
-      if (useModeStore.getState().transitioning) return;
-      xTo(e.clientX);
-      yTo(e.clientY);
-      gsap.to(ball, { opacity: 1, duration: 0.2, overwrite: "auto" });
-
+    const evaluateTarget = (targetEl: Element | null) => {
       // Check if hovering specifically over the hero portrait / user image
-      const heroTarget = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      const heroTarget = targetEl?.closest<HTMLElement>(
         "[data-hero-portrait], [data-cursor-lens], [data-cursor='Arise']",
       );
       const isLens = Boolean(heroTarget);
 
-      const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      const target = targetEl?.closest<HTMLElement>(
         "[data-cursor], a, button, [role='button'], input, textarea, select",
       );
       const rawText = target?.dataset?.cursor ?? "";
@@ -94,6 +104,8 @@ export function CustomCursor() {
         activeTextRef.current = text;
         label.textContent = text;
         lensLabel.textContent = text || "ARISE";
+      } else if (isLens && !lensLabel.textContent) {
+        lensLabel.textContent = "ARISE";
       }
 
       const hasLabel = Boolean(text);
@@ -158,6 +170,15 @@ export function CustomCursor() {
         }
       }
 
+      // Restore or hide the label inside the optical hero lens
+      gsap.to(lensLabel, {
+        opacity: isLens ? 1 : 0,
+        scale: isLens ? 1 : 0.85,
+        duration: 0.22,
+        ease: "power2.out",
+        overwrite: "auto",
+      });
+
       // Default dot visible only when not hovering anything and not on lens
       gsap.to(core, {
         opacity: isHovering || hasLabel || isLens ? 0 : 1,
@@ -192,6 +213,17 @@ export function CustomCursor() {
       });
     };
 
+    evaluateTargetRef.current = evaluateTarget;
+
+    const onMove = (e: PointerEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      if (useModeStore.getState().transitioning) return;
+      xTo(e.clientX);
+      yTo(e.clientY);
+      gsap.to(ball, { opacity: 1, duration: 0.2, overwrite: "auto" });
+      evaluateTarget(e.target as Element | null);
+    };
+
     const onDown = () => {
       gsap.to(ball, {
         scale: 0.88,
@@ -220,6 +252,7 @@ export function CustomCursor() {
     document.addEventListener("pointerleave", onLeave);
 
     return () => {
+      evaluateTargetRef.current = null;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
