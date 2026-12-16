@@ -3,3 +3,6 @@ allowBuilds:
   esbuild: true
   protobufjs: false
   sharp: true
+
+overrides:
+  'firebase-admin>jwks-rsa': 3.2.2
