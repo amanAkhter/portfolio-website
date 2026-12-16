@@ -10,9 +10,31 @@ export const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+function normalizePrivateKey(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let key = raw.trim();
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1).trim();
+  }
+  key = key.replace(/\\+n/g, "\n").replace(/\r\n/g, "\n");
+  if (!key.includes("-----BEGIN")) {
+    try {
+      const decoded = Buffer.from(key, "base64").toString("utf8");
+      if (decoded.includes("-----BEGIN")) {
+        key = decoded.replace(/\\+n/g, "\n").replace(/\r\n/g, "\n").trim();
+      }
+    } catch {
+      // keep normalized key as-is
+    }
+  }
+  return key || undefined;
+}
+
 export const firebaseAdminConfig = {
-  projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
-  clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-  // env files store the key with literal "\n" sequences — real newlines needed
-  privateKey: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+  projectId: process.env.FIREBASE_ADMIN_PROJECT_ID?.trim(),
+  clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL?.trim(),
+  privateKey: normalizePrivateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY),
 };
