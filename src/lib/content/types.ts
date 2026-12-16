@@ -89,6 +89,8 @@ export type PersonalData = {
 
 /** Outbound profile links referenced in the source material. */
 export const externalLinks = {
-  wizardingWorld: "https://www.wizardingworld.com/",
-  sixteenPersonalities: "https://www.16personalities.com/intj-personality",
+  wizardingWorld:
+    "https://www.harrypotter.com/profile/1d87a5ac-4105-49a6-bdc9-4a89324b88b9",
+  sixteenPersonalities:
+    "https://www.16personalities.com/profiles/5339ebbc6561a",
 };
