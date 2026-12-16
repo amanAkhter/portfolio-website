@@ -20,7 +20,7 @@ function normalizePrivateKey(raw: string | undefined): string | undefined {
     key = key.slice(1, -1).trim();
   }
   key = key.replace(/\\+n/g, "\n").replace(/\r\n/g, "\n");
-  if (!key.includes("-----BEGIN")) {
+  if (!key.includes("-----BEGIN") && typeof Buffer !== "undefined") {
     try {
       const decoded = Buffer.from(key, "base64").toString("utf8");
       if (decoded.includes("-----BEGIN")) {
@@ -29,6 +29,15 @@ function normalizePrivateKey(raw: string | undefined): string | undefined {
     } catch {
       // keep normalized key as-is
     }
+  }
+  const pemMatch = key.match(
+    /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]+?)-----END \1-----/,
+  );
+  if (pemMatch) {
+    const label = pemMatch[1];
+    const body = pemMatch[2].replace(/\s+/g, "");
+    const lines = body.match(/.{1,64}/g)?.join("\n") ?? body;
+    key = `-----BEGIN ${label}-----\n${lines}\n-----END ${label}-----\n`;
   }
   return key || undefined;
 }
